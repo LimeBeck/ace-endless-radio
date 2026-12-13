@@ -174,24 +174,26 @@ fn schema(task: Task) -> Value {
 }
 
 // Plan the subject before the first verse, in the same inference pass.
-// Station names and genre labels belong to the player and audio model only.
+// Quoted UI labels can turn into names or hooks, even in another alphabet.
 fn prompt(track: &Track, language: Option<&str>) -> String {
-    let mood = track.lyric_setting();
+    let tone = track.lyric_setting(language);
     if language == Some("Russian") {
         return format!(
-            "Напиши песню на русском языке. Настроение «{mood}» задаёт только интонацию. \
+            "Напиши песню на русском языке. Ориентир для интонации — {tone}. \
              Сначала придумай свою тему под это настроение. Одним предложением опиши, что происходит с героем и что для него меняется. \
              Затем напиши песню об этом. Раскрой тему через поступки и точные детали, в припеве вырази главное чувство героя. \
              Пиши естественными фразами. Согласуй слова в роде, числе и падеже, даже если придётся отказаться от рифмы. Завершай мысль в каждом четверостишии. \
-             Не перечисляй подсказки, не называй музыкальный жанр или радиостанцию. В конце дай песне короткое название."
+             Не упоминай жанр или радиостанцию. В конце дай песне короткое название по конкретной детали из сюжета. \
+             Не переноси слова из описания настроения в название или строки песни, даже в транслитерации."
         );
     }
     let language = language.unwrap_or("a language of your choice");
     format!(
-        "Write an original song in {language}. Use «{mood}» only for emotional tone. \
+        "Write an original song in {language}. Let the voice convey {tone}. \
          First invent a subject that fits this feeling. In one sentence describe what happens to someone and what changes for them. \
          Then write the song about that situation. Show it through actions and specific details. Let the chorus express the central feeling. \
-         Avoid quoting the instructions or naming music genres or radio stations. Finish with a short plain title in the same language, without translation."
+         Avoid naming music genres or radio stations. End with a short plain title in the same language drawn from a specific detail in the story. \
+         Never copy or transliterate the mood description into the title or lyrics."
     )
 }
 
@@ -241,6 +243,34 @@ impl Song {
 pub struct WrittenSong {
     pub title: String,
     pub lyrics: String,
+}
+
+impl WrittenSong {
+    fn echoes_mood(&self, terms: [&str; 2]) -> bool {
+        fn words(text: &str) -> Vec<&str> {
+            text.split(|c: char| !c.is_alphabetic())
+                .filter(|word| !word.is_empty())
+                .collect()
+        }
+        let text = format!("{}\n{}", self.title, self.lyrics).to_lowercase();
+        let tokens = words(&text);
+        // Match complete labels and descriptions, not individual words like "мечта".
+        if terms.iter().any(|term| {
+            let lower = term.to_lowercase();
+            let phrase = words(&lower);
+            !phrase.is_empty() && tokens.windows(phrase.len()).any(|part| part == phrase)
+        }) {
+            return true;
+        }
+        // Latin-only grammars sometimes distort the ending of a Russian label.
+        tokens.iter().any(|word| {
+            (word.len() >= 8 && word.starts_with("mecht"))
+                || ["spokoino", "spokoyno", "energichn", "radostno", "grustno"]
+                    .iter()
+                    .any(|prefix| word.starts_with(prefix))
+                || (*word == "fokus" && terms[0] == "Фокус")
+        })
+    }
 }
 
 fn format_lyrics(content: &str, language: Option<&str>) -> Result<WrittenSong> {
@@ -348,6 +378,15 @@ pub fn write_song(
     selected: &str,
     cancelled: impl Fn() -> bool,
 ) -> Result<WrittenSong> {
+    compose_song(track, |task, prompt| {
+        complete(task, prompt, selected, &cancelled)
+    })
+}
+
+fn compose_song(
+    track: &Track,
+    mut generate: impl FnMut(Task, &str) -> Result<String>,
+) -> Result<WrittenSong> {
     let language = track
         .vocal
         .as_ref()
@@ -355,12 +394,15 @@ pub fn write_song(
         .language
         .as_deref();
     let prompt = prompt(track, language);
-    let task = Task::Song {
-        language,
-        seed: track.seed,
-    };
-    let content = complete(task, &prompt, selected, cancelled)?;
-    format_lyrics(&content, language)
+    // Rewrite the whole song once, preserving rhyme and metre instead of deleting words.
+    for seed in [track.seed, track.seed.wrapping_add(1)] {
+        let content = generate(Task::Song { language, seed }, &prompt)?;
+        let song = format_lyrics(&content, language)?;
+        if !song.echoes_mood(track.mood_terms(language)) {
+            return Ok(song);
+        }
+    }
+    Err("Модель повторила название настроения в песне.".into())
 }
 
 pub fn write_music(
@@ -568,7 +610,7 @@ mod tests {
         let mut t = Profile::default().generate(&mut rand::rng());
         for language in [Some("Russian"), Some("Japanese"), None] {
             let instruction = prompt(&t, language);
-            assert!(instruction.contains(&t.lyric_setting()));
+            assert!(instruction.contains(&t.lyric_setting(language)));
             assert!(!instruction.contains("Ночной город"));
             t.title.push_str(" changed");
             t.instrument.clear();
@@ -586,9 +628,13 @@ mod tests {
         let track = profile.generate(&mut rand::rng());
         for lang in [Some("Russian"), Some("English"), None] {
             let instruction = prompt(&track, lang).to_lowercase();
-            assert!(instruction.contains("грустное"));
-            assert!(instruction.contains("сдержанность"));
-            for label in ["doomer", "думер", "постпанк", "coldwave"] {
+            if lang == Some("Russian") {
+                assert!(instruction.contains("печаль") && instruction.contains("сдержанность"));
+            } else {
+                assert!(instruction.contains("sadness") && instruction.contains("restraint"));
+            }
+            for label in ["грустное", "doomer", "думер", "постпанк", "coldwave"]
+            {
                 assert!(!instruction.contains(label));
             }
         }
@@ -661,8 +707,7 @@ mod tests {
         }
     }
 
-    #[test]
-    fn only_singable_sections_reach_ace() {
+    fn sample_song() -> String {
         let mut content = String::from("[Theme]\nA private story idea");
         for (i, tag) in ["Verse 1", "Chorus", "Verse 2", "Bridge"]
             .iter()
@@ -674,7 +719,13 @@ mod tests {
             }
         }
         content.push_str("\n\n[Title]\nNew title");
-        let content = content.trim_start();
+        content
+    }
+
+    #[test]
+    fn only_singable_sections_reach_ace() {
+        let content = sample_song();
+        let content = content.as_str();
         let song = format_lyrics(content, Some("English")).unwrap();
         assert_eq!(song.title, "New title");
         assert!(!song.lyrics.contains(&song.title));
@@ -688,6 +739,65 @@ mod tests {
         for invalid in ["", "****", "[Instrumental]", "A\nB"] {
             assert!(format_lyrics(&content.replace("New title", invalid), None).is_err());
         }
+    }
+
+    #[test]
+    fn rewrites_leaked_mood_labels_before_sending_a_song_to_ace() {
+        let mut profile = Profile::default();
+        profile.tune.wave = "cabaret".into();
+        profile.tune.mood = "dream".into();
+        profile.vocals.mode = VocalMode::Always;
+        let track = profile.generate(&mut rand::rng());
+        let clean = sample_song();
+        for bad in [
+            clean.replace("New title", "**Mechtaevoye**"),
+            clean.replace("New title", "Mechtaevoe"),
+            clean.replace("Line 1 1", "Sing, MECHTELEVO!"),
+            clean.replace("Line 3 2", "Мечтательное..."),
+            clean.replace("Line 0 2", "A drifting wistful sense of possibility!"),
+        ] {
+            let mut seeds = Vec::new();
+            let result = compose_song(&track, |task, instruction| {
+                let Task::Song { seed, .. } = task else {
+                    panic!()
+                };
+                seeds.push(seed);
+                assert!(instruction.contains("wistful") && instruction.contains("flirtation"));
+                assert!(instruction.is_ascii());
+                Ok(if seeds.len() == 1 {
+                    bad.clone()
+                } else {
+                    clean.clone()
+                })
+            })
+            .unwrap();
+            assert_eq!(seeds, [track.seed, track.seed.wrapping_add(1)]);
+            assert_eq!(result.title, "New title");
+            assert_eq!(result.lyrics, format_lyrics(&clean, None).unwrap().lyrics);
+        }
+    }
+
+    #[test]
+    fn repeated_leaks_stop_after_one_retry_and_ordinary_words_survive() {
+        let mut profile = Profile::default();
+        profile.vocals.mode = VocalMode::Always;
+        let mut track = profile.generate(&mut rand::rng());
+        track.vocal.as_mut().unwrap().language = None;
+        let mut calls = 0;
+        assert!(compose_song(&track, |_, _| {
+            calls += 1;
+            Ok(sample_song().replace("New title", "Mechtatelnoe"))
+        })
+        .is_err());
+        assert_eq!(calls, 2);
+        let song = compose_song(&track, |_, _| {
+            Ok(sample_song()
+                .replace("New title", "Мечта")
+                .replace("Line 0 0", "Я буду мечтать"))
+        })
+        .unwrap();
+        assert_eq!(song.title, "Мечта");
+        assert!(song.lyrics.contains("Я буду мечтать"));
     }
 
     #[test]
@@ -766,6 +876,9 @@ mod tests {
         p.vocals.mode = VocalMode::Always;
         if let Ok(wave) = std::env::var("TEST_WAVE") {
             p.tune.wave = wave;
+        }
+        if let Ok(mood) = std::env::var("TEST_MOOD") {
+            p.tune.mood = mood;
         }
         let seed = std::env::var("TEST_SEED")
             .map(|s| s.parse::<u64>().expect("invalid TEST_SEED"))

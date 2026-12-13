@@ -3,6 +3,7 @@
     {
       "id": "city", "name": "Ночной город", "genre": "Synthwave · Retrowave",
       "atmosphere": "лёгкая тревога, предвкушение и ностальгия",
+      "atmosphereEn": "a hint of unease, anticipation and nostalgia",
       "languages": ["English", "Russian", "Japanese"],
       "sound": "Neon 1980s synthwave and cinematic retrowave, nocturnal city lights, analog bass and vintage drum machines",
       "bpm": 104, "instruments": ["analog synth lead", "electric piano", "chorused guitar", "synth arpeggios"],
@@ -12,6 +13,7 @@
     {
       "id": "china", "name": "Древний Китай", "genre": "Гуцинь · Дицзы",
       "atmosphere": "созерцательность, изящество и недосказанность",
+      "atmosphereEn": "quiet contemplation, grace and restraint",
       "languages": ["Mandarin Chinese", "Cantonese"],
       "sound": "Traditional ancient Chinese instrumental ensemble, guqin silk strings and bamboo flute, pentatonic shan shui melody with expressive slides, airy pauses and delicate ornaments, purely acoustic, no electronic instruments",
       "bpm": 80, "instruments": ["guqin zither harmonics", "guzheng glissandos", "pipa lute tremolo", "breathy xiao bamboo flute", "ornamented dizi flute"],
@@ -21,6 +23,7 @@
     {
       "id": "citypop", "name": "Токио 80-х", "genre": "Japanese City Pop",
       "atmosphere": "беззаботность и лёгкий флирт с оттенком ностальгии",
+      "atmosphereEn": "carefree flirtation with a touch of nostalgia",
       "languages": ["Japanese", "English"],
       "sound": "1980s Japanese city pop, sparkling Tokyo summer evening, smooth jazz fusion and disco funk, lush major seventh and ninth chords, melodic electric bass, crisp live drums and polished warm analog studio production",
       "bpm": 112, "instruments": ["Rhodes electric piano", "clean chorus funk guitar", "bright brass section", "DX7 electric piano", "lyrical alto saxophone"],
@@ -30,6 +33,7 @@
     {
       "id": "doomer", "name": "Russian Doomer", "genre": "Постпанк · Coldwave",
       "atmosphere": "сдержанность, отчуждение и тихая тоска",
+      "atmosphereEn": "restraint, alienation and quiet longing",
       "languages": ["Russian"],
       "sound": "Russian doomer music, melancholic Russian post-punk and coldwave, wintry apartment blocks at dusk, a prominent melodic minor-key bass guitar riff, sparse chorus-drenched clean guitars, vintage drum machine and distant tape reverb",
       "bpm": 136, "instruments": ["picked electric bass", "icy chorus guitar", "detuned analog synth", "echoing guitar arpeggios"],
@@ -39,6 +43,7 @@
     {
       "id": "morning", "name": "Тихое утро", "genre": "Lo-fi · Chillhop",
       "atmosphere": "мягкость, уют и неторопливость",
+      "atmosphereEn": "gentle warmth and an unhurried ease",
       "languages": ["English", "Japanese", "Korean"],
       "sound": "Lo-fi hip hop, mellow chillhop beats, morning sunlight, warm tape saturation and jazz chords",
       "bpm": 83, "instruments": ["electric piano", "nylon guitar", "vibraphone", "felt piano"],
@@ -48,6 +53,7 @@
     {
       "id": "space", "name": "На орбите", "genre": "Ambient · Space",
       "atmosphere": "невесомость, отрешённость и удивление",
+      "atmosphereEn": "weightlessness, detachment and wonder",
       "languages": [],
       "sound": "Expansive space ambient and atmospheric electronica, cosmic drones and ethereal evolving soundscapes",
       "bpm": 78, "instruments": ["glass bells", "analog synth lead", "synth arpeggios", "felt piano"],
@@ -57,6 +63,7 @@
     {
       "id": "jazz", "name": "Джаз-клуб", "genre": "Jazz · Soul",
       "atmosphere": "доверительная интонация, томность и лёгкая ирония",
+      "atmosphereEn": "intimacy, languor and gentle irony",
       "languages": ["English", "French", "Portuguese"],
       "sound": "Intimate live late-night jazz club session, smoky neo soul and acoustic upright bass, rich seventh chords",
       "bpm": 94, "instruments": ["tenor saxophone", "grand piano", "muted trumpet", "vibraphone"],
@@ -66,6 +73,7 @@
     {
       "id": "sea", "name": "У океана", "genre": "Tropical house · Chill",
       "atmosphere": "расслабленность, тепло и чувство свободы",
+      "atmosphereEn": "ease, warmth and a sense of freedom",
       "languages": ["Spanish", "Portuguese", "English"],
       "sound": "Tropical house and sunlit Balearic chill, deep round bass, summer beach at sunset",
       "bpm": 114, "instruments": ["steel drums", "nylon guitar", "electric piano", "marimba"],
@@ -75,6 +83,7 @@
     {
       "id": "forest", "name": "В чаще леса", "genre": "Acoustic · Folk",
       "atmosphere": "искренность, уединение и внутреннее спокойствие",
+      "atmosphereEn": "sincerity, solitude and inner peace",
       "languages": ["Russian", "English", "Swedish"],
       "sound": "Organic acoustic indie folk, misty pine forest and pastoral melodies, natural acoustic room",
       "bpm": 90, "instruments": ["fingerpicked acoustic guitar", "cello", "felt piano", "wooden flute"],
@@ -84,6 +93,7 @@
     {
       "id": "road", "name": "Дальняя дорога", "genre": "Indie rock · Blues",
       "atmosphere": "неуспокоенность, решимость и жажда перемен",
+      "atmosphereEn": "restlessness, resolve and a longing for change",
       "languages": ["English", "Russian", "Spanish"],
       "sound": "Open highway indie rock and desert blues, vintage amplifiers, live drums and driving bass",
       "bpm": 118, "instruments": ["slide guitar", "chorused guitar", "electric piano", "overdriven electric guitar"],
@@ -93,6 +103,7 @@
     {
       "id": "dacha", "name": "Советская дача", "genre": "Эстрада · ВИА",
       "atmosphere": "душевная теплота, застенчивость и светлая ностальгия",
+      "atmosphereEn": "affection, shyness and fond nostalgia",
       "languages": ["Russian"],
       "sound": "1970s Soviet estrada and VIA pop, warm reel-to-reel recording of a live electric band with lyrical melodies, playful brass answers, sweeping strings and bright close harmonies",
       "bpm": 102, "instruments": ["clean twangy electric guitar", "Soviet electric organ", "lyrical trumpet", "accordion countermelody", "electric piano"],
@@ -102,6 +113,7 @@
     {
       "id": "edo", "name": "Эпоха Эдо", "genre": "Кото · Сякухати",
       "atmosphere": "сдержанная красота, мимолётность и глубокое спокойствие",
+      "atmosphereEn": "understated beauty, transience and deep calm",
       "languages": ["Japanese"],
       "sound": "Traditional Edo-period Japanese chamber music, acoustic sankyoku textures with plucked silk strings, breathy bamboo tones, asymmetric phrases, pitch bends and spacious pauses",
       "bpm": 78, "instruments": ["koto string bends", "shakuhachi bamboo flute", "percussive shamisen", "bowed kokyu"],
@@ -111,6 +123,7 @@
     {
       "id": "tavern", "name": "Таверна", "genre": "Medieval · Fantasy folk",
       "atmosphere": "дружеское тепло, озорство и дух приключений",
+      "atmosphereEn": "camaraderie, mischief and a sense of adventure",
       "languages": ["Russian", "English"],
       "sound": "Medieval fantasy tavern folk, intimate acoustic ensemble with ringing drones, modal dance tunes traded between strings and woodwinds in a resonant timber room",
       "bpm": 107, "instruments": ["Renaissance lute", "hurdy-gurdy", "nimble fiddle", "wooden recorder", "hammered dulcimer"],
@@ -120,6 +133,7 @@
     {
       "id": "vapor", "name": "Vaporwave", "genre": "Mallsoft · Future funk",
       "atmosphere": "смутная тоска по прошлому, невесомость и ирония",
+      "atmosphereEn": "vague nostalgia, weightlessness and irony",
       "languages": ["English", "Japanese"],
       "sound": "Vaporwave with mallsoft and future funk, original slowed-down smooth jazz phrases, woozy pitch drift, glossy FM chords and spacious atrium echoes",
       "bpm": 91, "instruments": ["warped electric piano", "hazy alto sax", "glassy digital bells", "slap bass through a tape delay"],
@@ -129,6 +143,7 @@
     {
       "id": "noughties", "name": "Нулевые", "genre": "Поп-панк · Русский рок",
       "atmosphere": "юношеский максимализм, дерзость и ранимость",
+      "atmosphereEn": "youthful conviction, defiance and vulnerability",
       "languages": ["Russian"],
       "sound": "Early 2000s Russian pop punk and alternative rock, crunchy doubled guitars, catchy melodic bass runs, punchy live drums and a huge singable hook with loud-quiet contrast",
       "bpm": 144, "instruments": ["palm-muted electric guitar", "bright octave guitar lead", "picked bass with overdrive", "clean arpeggios breaking into power chords"],
@@ -138,6 +153,7 @@
     {
       "id": "bristol", "name": "Бристоль 90-х", "genre": "Trip-hop · Downtempo",
       "atmosphere": "настороженность, притяжение и уязвимость",
+      "atmosphereEn": "wariness, attraction and vulnerability",
       "languages": ["English"],
       "sound": "1990s Bristol trip-hop, deep dub bass under grainy sampled-sounding live drums, noir string fragments, tape delays and intimate negative space",
       "bpm": 84, "instruments": ["muted trumpet", "dusty Rhodes", "tremolo guitar", "bowed double bass", "detuned string sample"],
@@ -147,6 +163,7 @@
     {
       "id": "library", "name": "Магическая библиотека", "genre": "Dark academia · Неоклассика",
       "atmosphere": "любопытство, благоговение и ощущение тайны",
+      "atmosphereEn": "curiosity, awe and mystery",
       "languages": ["English", "French"],
       "sound": "Dark academia chamber music, mysterious neoclassical counterpoint, antique keyboard timbres entwined with a small string ensemble in a long reverberant hall",
       "bpm": 82, "instruments": ["celesta", "harpsichord", "bass clarinet", "pizzicato strings", "solo viola"],
@@ -156,6 +173,7 @@
     {
       "id": "cyberpunk", "name": "Киберпанк 2099", "genre": "Darksynth · Industrial",
       "atmosphere": "напряжение, непокорность и холодная решимость",
+      "atmosphereEn": "tension, defiance and cold resolve",
       "languages": ["English", "Japanese", "Russian"],
       "sound": "Cyberpunk industrial darksynth, snarling distorted bass synths, cold mechanical percussion, abrasive digital glitches and wide cinematic tension builds",
       "bpm": 128, "instruments": ["distorted saw bass", "metallic FM lead", "bitcrushed guitar", "resonant modular synth sequence"],
@@ -165,6 +183,7 @@
     {
       "id": "garage", "name": "Гараж", "genre": "Garage rock · Grunge",
       "atmosphere": "непричёсанная энергия, раздражение и свобода",
+      "atmosphereEn": "raw energy, frustration and freedom",
       "languages": ["English", "Russian"],
       "sound": "Raw garage rock and grunge, live rehearsal room bleed, scuzzy fuzz riffs clashing with a loose bass line, explosive drums and squeals of amp feedback",
       "bpm": 126, "instruments": ["fuzz guitar", "overdriven short-scale bass", "dirty garage organ", "detuned power chords"],
@@ -174,6 +193,7 @@
     {
       "id": "velvet", "name": "Чёрный бархат", "genre": "Gothic rock · Darkwave",
       "atmosphere": "томление, мрачное изящество и роковое влечение",
+      "atmosphereEn": "yearning, dark elegance and dangerous attraction",
       "languages": ["English", "German", "Russian"],
       "sound": "Gothic rock and ethereal darkwave, sweeping minor-key melodies above a deep melodic bass, spectral pads and chiming guitars drenched in cathedral reverb",
       "bpm": 112, "instruments": ["flanged twelve-string guitar", "bowed cello", "pipe organ", "icy string synth"],
@@ -183,6 +203,7 @@
     {
       "id": "cabaret", "name": "Красный бар", "genre": "Electro swing · Cabaret",
       "atmosphere": "азарт, кокетство и театральность",
+      "atmosphereEn": "excitement, flirtation and theatrical flair",
       "languages": ["English", "French"],
       "sound": "Electro swing cabaret, jaunty vintage hot jazz riffs over a modern dance beat, short brass calls, crackly gramophone breaks and a bouncing bass",
       "bpm": 121, "instruments": ["growling muted trumpet", "stride piano", "gypsy jazz guitar", "swooping clarinet"],
@@ -192,6 +213,7 @@
     {
       "id": "vinyl", "name": "Пыльная пластинка", "genre": "Boom bap · Jazz rap",
       "atmosphere": "уверенность, наблюдательность и спокойная ирония",
+      "atmosphereEn": "confidence, close observation and dry wit",
       "languages": ["Russian", "English", "French"],
       "sound": "Old-school boom bap and jazz rap, dusty chopped jazz phrases over hard sampled drums, warm mono bass and turntable cuts, spacious pockets for rhythmic flow",
       "bpm": 93, "instruments": ["chopped jazz piano", "upright bass", "muted horn riff", "vibraphone loop", "turntable scratches"],
@@ -201,6 +223,7 @@
     {
       "id": "adrenaline", "name": "Адреналин", "genre": "Drum & bass · Neurofunk",
       "atmosphere": "напряжённое ожидание, риск и эйфория",
+      "atmosphereEn": "suspense, risk and euphoria",
       "languages": ["English", "Russian"],
       "sound": "Drum and bass with neurofunk sound design, precise rolling breaks, evolving snarling reese bass textures, sharp transitions and sub-heavy drops",
       "bpm": 171, "instruments": ["modulated reese bass", "resonant FM bass", "sliced synth stabs", "pitch-bent metallic lead"],
@@ -210,6 +233,7 @@
     {
       "id": "piano", "name": "Белый рояль", "genre": "Фортепиано · Струнные",
       "atmosphere": "ясность, хрупкость и тихая надежда",
+      "atmosphereEn": "clarity, fragility and quiet hope",
       "languages": ["Italian", "French", "English"],
       "sound": "Contemporary neoclassical piano, intimate acoustic grand piano in the foreground, delicate pedal resonance, expressive silences and occasional chamber string responses",
       "bpm": 75, "instruments": ["soft una corda grand piano", "singing right-hand piano melody", "delicate piano octaves", "piano and solo cello"],
@@ -219,6 +243,7 @@
     {
       "id": "jamaica", "name": "Солнечная Ямайка", "genre": "Reggae · Dub · Ska",
       "atmosphere": "беззаботность, добродушие и внутренняя свобода",
+      "atmosphereEn": "carefree warmth, kindness and inner freedom",
       "languages": ["English"],
       "sound": "Jamaican roots reggae, dub and ska, deep elastic bass, short offbeat guitar chops, bright brass responses, spring reverb and playful tape echo dropouts",
       "bpm": 85, "instruments": ["bubble organ", "muted rhythm guitar", "melodica", "warm trombone", "round electric bass"],
@@ -228,6 +253,7 @@
     {
       "id": "shoegaze", "name": "Стена звука", "genre": "Shoegaze · Dream pop",
       "atmosphere": "сладкая растерянность, нежность и отрешённость",
+      "atmosphereEn": "sweet bewilderment, tenderness and detachment",
       "languages": ["English", "Japanese", "Russian"],
       "sound": "Shoegaze and dream pop with noise pop edges, dense layers of shimmering guitars and diffuse distortion blooming around simple bittersweet melodies, drums submerged in reverb",
       "bpm": 109, "instruments": ["gliding tremolo-arm guitar", "reverse reverb guitar", "shimmering octave fuzz", "layered chorus guitars"],
@@ -237,6 +263,7 @@
     {
       "id": "metal", "name": "За кулисами", "genre": "Symphonic · Prog metal",
       "atmosphere": "драматизм, величие и противоречивые чувства",
+      "atmosphereEn": "grandeur, drama and conflicting emotions",
       "languages": ["English", "Russian", "Italian"],
       "sound": "Symphonic progressive metal, tightly locked down-tuned guitar riffs and double kick drums answered by sweeping orchestral strings, dramatic key changes and intricate instrumental breaks",
       "bpm": 135, "instruments": ["high gain lead guitar", "staccato orchestral strings", "pipe organ", "virtuoso cello", "palm-muted seven-string guitar"],
@@ -246,6 +273,7 @@
     {
       "id": "disco", "name": "Диско-шар", "genre": "Disco · Soulful house",
       "atmosphere": "праздничное волнение, чувственность и раскованность",
+      "atmosphereEn": "festive excitement, sensuality and ease",
       "languages": ["English", "French", "Spanish"],
       "sound": "Nu-disco and soulful house with a 1970s disco feel, elastic octave bass, sweeping string lifts, clipped funk guitar and bright open hi-hats over a warm dance floor mix",
       "bpm": 119, "instruments": ["slap bass", "wah-wah guitar", "disco strings", "syncopated clavinet", "soulful house piano"],
@@ -254,11 +282,23 @@
     }
   ],
   "moods": [
-    {"id": "calm", "name": "Спокойное", "color": "#82d9be", "offset": -12, "sound": "calm, relaxed and peaceful, gentle dynamics, soft textures"},
-    {"id": "dream", "name": "Мечтательное", "color": "#c4a3ff", "offset": -6, "sound": "dreamy, wistful and floating, spacious reverb and delicate echoes"},
-    {"id": "energy", "name": "Энергичное", "color": "#ffb260", "offset": 21, "sound": "energetic, propulsive and powerful, tight punchy drums, dynamic builds"},
-    {"id": "focus", "name": "Фокус", "color": "#8ec6ff", "offset": 1, "sound": "focused flow, steady repetitive hypnotic motifs with subtle changes, no abrupt peaks"},
-    {"id": "bright", "name": "Радостное", "color": "#ffdb70", "offset": 12, "sound": "joyful, uplifting, bright major harmonies, playful hook"},
-    {"id": "blue", "name": "Грустное", "color": "#88a5fd", "offset": -16, "sound": "melancholy, bittersweet and introspective, descending minor melodies"}
+    {"id": "calm", "name": "Спокойное", "color": "#82d9be", "offset": -12,
+     "atmosphere": "безмятежность и чувство покоя", "atmosphereEn": "a sense of stillness and ease",
+     "sound": "calm, relaxed and peaceful, gentle dynamics, soft textures"},
+    {"id": "dream", "name": "Мечтательное", "color": "#c4a3ff", "offset": -6,
+     "atmosphere": "рассеянность и лёгкая тоска по несбывшемуся", "atmosphereEn": "a drifting, wistful sense of possibility",
+     "sound": "dreamy, wistful and floating, spacious reverb and delicate echoes"},
+    {"id": "energy", "name": "Энергичное", "color": "#ffb260", "offset": 21,
+     "atmosphere": "решимость и порыв действовать", "atmosphereEn": "a restless urge to act",
+     "sound": "energetic, propulsive and powerful, tight punchy drums, dynamic builds"},
+    {"id": "focus", "name": "Фокус", "color": "#8ec6ff", "offset": 1,
+     "atmosphere": "собранность и внимание к деталям", "atmosphereEn": "quiet concentration and attention to detail",
+     "sound": "focused flow, steady repetitive hypnotic motifs with subtle changes, no abrupt peaks"},
+    {"id": "bright", "name": "Радостное", "color": "#ffdb70", "offset": 12,
+     "atmosphere": "воодушевление и лёгкость", "atmosphereEn": "buoyant optimism and delight",
+     "sound": "joyful, uplifting, bright major harmonies, playful hook"},
+    {"id": "blue", "name": "Грустное", "color": "#88a5fd", "offset": -16,
+     "atmosphere": "щемящая печаль и задумчивость", "atmosphereEn": "bittersweet sadness and introspection",
+     "sound": "melancholy, bittersweet and introspective, descending minor melodies"}
   ]
 }

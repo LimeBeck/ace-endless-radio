@@ -9,11 +9,29 @@ struct Catalog {
 }
 
 #[derive(Deserialize)]
+struct Tone {
+    #[serde(default, rename = "atmosphere")]
+    ru: String,
+    #[serde(default, rename = "atmosphereEn")]
+    en: String,
+}
+
+impl Tone {
+    fn description(&self, language: Option<&str>) -> &str {
+        if language == Some("Russian") || self.en.trim().is_empty() {
+            self.ru.trim()
+        } else {
+            self.en.trim()
+        }
+    }
+}
+
+#[derive(Deserialize)]
 struct Wave {
     id: String,
     name: String,
-    #[serde(default)]
-    atmosphere: String,
+    #[serde(flatten)]
+    tone: Tone,
     bpm: i32,
     sound: String,
     instruments: Vec<String>,
@@ -27,6 +45,8 @@ struct Wave {
 struct Mood {
     id: String,
     name: String,
+    #[serde(flatten)]
+    tone: Tone,
     offset: i32,
     sound: String,
 }
@@ -150,12 +170,22 @@ impl Track {
         (wave, mood)
     }
 
-    pub fn lyric_setting(&self) -> String {
+    pub fn lyric_setting(&self, language: Option<&str>) -> String {
         let (wave, mood) = self.station();
-        match wave.atmosphere.trim() {
-            "" => mood.name.clone(),
-            tone => format!("{} ({tone})", mood.name),
-        }
+        let feeling = match mood.tone.description(language) {
+            "" => mood.sound.split(',').next().unwrap_or_default(),
+            tone => tone,
+        };
+        [feeling, wave.tone.description(language)]
+            .into_iter()
+            .filter(|s| !s.is_empty())
+            .collect::<Vec<_>>()
+            .join(", ")
+    }
+
+    pub fn mood_terms(&self, language: Option<&str>) -> [&str; 2] {
+        let (_, mood) = self.station();
+        [&mood.name, mood.tone.description(language)]
     }
 
     fn voice(&self) -> String {
@@ -601,6 +631,21 @@ mod tests {
                     mood: mood.id.clone(),
                 };
                 let t = p.generate(&mut rand::rng());
+                for language in [Some("Russian"), Some("French"), None] {
+                    let setting = t.lyric_setting(language);
+                    assert!(setting.contains(wave.tone.description(language)));
+                    assert!(setting.contains(mood.tone.description(language)));
+                    assert!(!setting.to_lowercase().contains(&mood.name.to_lowercase()));
+                    if language != Some("Russian")
+                        && !wave.tone.en.is_empty()
+                        && !mood.tone.en.is_empty()
+                    {
+                        assert!(
+                            !setting.contains(|c: char| matches!(c, 'А'..='я' | 'Ё' | 'ё')),
+                            "{setting}"
+                        );
+                    }
+                }
                 for input in [t.music_prompt(""), t.fallback_caption()] {
                     assert!(input.contains(&wave.sound));
                     assert!(input.contains(&mood.sound));

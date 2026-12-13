@@ -45,6 +45,7 @@
           <div class="label"><i data-icon="AudioLines"></i><span id="air">Моя волна</span></div>
           <h1 id="title">Ночной город</h1>
           <div class="subtitle">
+            <span id="track-title" hidden><span><bdi></bdi><bdi aria-hidden="true"></bdi></span></span>
             <span id="details"></span>
             <button id="lyrics" hidden>Текст песни</button>
           </div>
@@ -146,9 +147,16 @@
       </div>
     </dialog>
     <dialog id="song" aria-labelledby="song-title">
-      <div class="row">
-        <h2 id="song-title"></h2>
-        <button class="plain" id="close-song" aria-label="Закрыть"><i data-icon="X"></i></button>
+      <div class="song-header">
+        <div class="row">
+          <h2 id="song-title"></h2>
+          <button class="plain" id="close-song" aria-label="Закрыть"><i data-icon="X"></i></button>
+        </div>
+        <div id="song-actions" hidden>
+          <button id="translate-song"><i data-icon="Languages"></i><span>Перевести на русский</span></button>
+          <button id="copy-song"><i data-icon="Copy"></i><span>Скопировать</span></button>
+        </div>
+        <p id="song-status" role="status"></p>
       </div>
       <div id="words" aria-live="polite"></div>
     </dialog>

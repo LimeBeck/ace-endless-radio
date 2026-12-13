@@ -146,6 +146,7 @@ fn main() {
             snapshot,
             levels,
             lyrics::local_models,
+            lyrics::translate_lyrics,
             ace::song_lyrics
         ])
         .build(tauri::generate_context!())

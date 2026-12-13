@@ -624,6 +624,8 @@ h2 {
 }
 .replay {
   flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
   text-align: left;
   justify-content: flex-start;
   gap: 18px;
@@ -677,8 +679,16 @@ h2 {
   max-width: 400px;
   line-height: 1.5;
 }
+html:has(dialog[open]) {
+  overflow: hidden;
+}
 dialog {
   width: min(90vw, 465px);
+  max-height: 94vh;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #4a4a52 transparent;
   color: inherit;
   padding: 26px 28px;
   border-radius: 22px;
@@ -1102,21 +1112,59 @@ body:not(.immersive) #fullscreen svg:last-of-type,
   gap: 12px;
   max-width: 100%;
 }
+@media (min-width: 681px) {
+  .hero:has(.track:not([hidden])) .subtitle {
+    max-width: 66%;
+  }
+}
+@media (min-width: 681px) and (max-width: 840px) {
+  .subtitle {
+    font-size: 14px;
+    gap: 9px;
+  }
+}
+#track-title {
+  max-width: 22em;
+  min-width: 0;
+  overflow: hidden;
+}
+#track-title > span {
+  display: block;
+  position: relative;
+  width: max-content;
+}
+#track-title [aria-hidden] {
+  display: none;
+  position: absolute;
+  top: 0;
+  left: calc(100% + 2em);
+}
+#track-title.scrolling [aria-hidden] {
+  display: block;
+}
+#track-title.scrolling {
+  mask-image: linear-gradient(to left, transparent, black 1em);
+}
+@media (prefers-reduced-motion: reduce) {
+  #track-title {
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+}
 #details {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+#track-title:not([hidden]) + #details {
+  flex: none;
+  max-width: max(9em, 38vw);
+}
 #lyrics {
+  flex: none;
   font-size: 0.86em;
   color: var(--accent);
   border-bottom: 1px solid currentColor;
   white-space: nowrap;
-}
-dialog {
-  max-height: 94vh;
-  overflow-y: auto;
-  scrollbar-width: thin;
-  scrollbar-color: #4a4a52 transparent;
 }
 #options .setting {
   padding-top: 16px;
@@ -1217,17 +1265,60 @@ dialog {
 }
 #words {
   white-space: pre-wrap;
+  user-select: text;
+  -webkit-user-select: text;
   line-height: 1.65;
   overflow-wrap: anywhere;
   margin-top: 18px;
   color: #e1e1e7;
 }
-#song .row {
+.song-header {
   position: sticky;
   top: -26px;
   margin-top: -26px;
-  padding: 20px 0 10px;
+  padding: 20px 0 16px;
   background: #19191d;
+  border-bottom: 1px solid var(--edge);
+}
+#song-title {
+  overflow-wrap: anywhere;
+}
+#close-song {
+  flex: none;
+}
+#song-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 9px;
+  margin-top: 12px;
+}
+#song-actions button {
+  height: 36px;
+  padding: 0 13px;
+  border-radius: 10px;
+  border: 1px solid #39393e;
+  background: #26262b;
+  font-size: 14px;
+  gap: 7px;
+}
+#song-actions button:hover:not(:disabled) {
+  background: #333338;
+}
+#song-actions svg {
+  width: 16px;
+  height: 16px;
+}
+#translate-song {
+  color: var(--accent);
+}
+#translate-song:disabled {
+  color: var(--muted);
+  cursor: progress;
+}
+#song-status:not(:empty) {
+  font-size: 13px;
+  color: #ffb7b7;
+  margin-top: 10px;
 }
 @media (max-height: 760px) {
   #options {

@@ -1,4 +1,5 @@
 //! Run the installed llama.cpp CLI once per song. No daemon or network needed.
+use crate::lyrics::Task;
 use std::{
     fs,
     io::{Read, Result as IoResult},
@@ -41,11 +42,23 @@ pub fn models() -> Vec<(PathBuf, u64)> {
 
 // Keep the sections in song order and constrain each line while decoding.
 // Small models otherwise put JSON fragments and escaped newlines in the lyrics.
-fn grammar(language: Option<&str>) -> String {
+fn grammar(task: Task) -> String {
+    let language = match task {
+        Task::Translate(count) => {
+            return format!(
+                r#"
+root ::= "{{\"lines\": [\n" line (",\n" line){{{}}} "\n]}}"
+line ::= "\"" [А-Яа-яЁё0-9«—] [А-Яа-яЁё 0-9.,?!'’…«»—–:()-]{{1,160}} "\""
+"#,
+                count - 1
+            )
+        }
+        Task::Song { language, .. } => language,
+    };
     let structure = r#"
-root ::= "{\"verse1\": " section ", \"chorus\": " section ", \"verse2\": " section ", \"bridge\": " section "}"
-section ::= "[\n" line (",\n" line){3} "\n]"
-line ::= "\"" first rest{1,80} "\""
+root ::= "[Verse 1]\n" section "\n\n[Chorus]\n" section "\n\n[Verse 2]\n" section "\n\n[Bridge]\n" section "\n\n[Title]\n" first rest* "\n[End]"
+section ::= line ("\n" line){3}
+line ::= first rest{2,65}
 "#;
     let alphabet = match language {
         Some("Russian") => "А-Яа-яЁё",
@@ -57,8 +70,8 @@ line ::= "\"" first rest{1,80} "\""
         _ => {
             return format!(
                 r#"{structure}
-first ::= [^"\\\x00-\x20\x5b\x5d_<>/#:{{}}]
-rest ::= [^"\\\x00-\x1f\x5b\x5d_<>/#:{{}}]
+first ::= [^"\\\x00-\x20\x5b\x5d\x60*_<>/#:{{}}]
+rest ::= [^"\\\x00-\x1f\x5b\x5d\x60*_<>/#:{{}}]
 "#
             )
         }
@@ -69,11 +82,40 @@ rest ::= [^"\\\x00-\x1f\x5b\x5d_<>/#:{{}}]
 pub fn generate(
     model: &std::path::Path,
     prompt: &str,
-    language: Option<&str>,
-    seed: u32,
+    task: Task,
     cancelled: impl Fn() -> bool,
 ) -> Result<String, String> {
-    let mut child = Command::new("llama-cli")
+    let mut command = Command::new("llama-cli");
+    let key = match task {
+        Task::Song { seed, .. } => {
+            command.args([
+                "--ctx-size",
+                "2048",
+                "--predict",
+                "800",
+                "--temp",
+                "0.65",
+                "--top-k",
+                "20",
+                "--top-p",
+                "0.92",
+                "--repeat-penalty",
+                "1.04",
+                "--dry-multiplier",
+                "1.0",
+                "--dry-penalty-last-n",
+                "256",
+                "--seed",
+                &seed.to_string(),
+            ]);
+            "[Verse 1]\n"
+        }
+        Task::Translate(_) => {
+            command.args(["--ctx-size", "4096", "--predict", "1600", "--temp", "0.15"]);
+            "{\"lines\":"
+        }
+    };
+    let mut child = command
         .args([
             "--offline",
             "--single-turn",
@@ -86,28 +128,8 @@ pub fn generate(
             "--no-warmup",
             "--reasoning",
             "off",
-            "--ctx-size",
-            "2048",
-            "--predict",
-            "800",
-            "--temp",
-            "0.8",
-            "--top-k",
-            "20",
-            "--top-p",
-            "0.92",
-            "--presence-penalty",
-            "0.8",
-            "--repeat-penalty",
-            "1.1",
-            "--dry-multiplier",
-            "1.0",
-            "--dry-penalty-last-n",
-            "256",
-            "--seed",
-            &seed.to_string(),
             "--grammar",
-            &grammar(language),
+            &grammar(task),
             "--prompt",
             prompt,
             "--model",
@@ -139,7 +161,7 @@ pub fn generate(
             break Err("Запрос отменён");
         }
         if start.elapsed() >= Duration::from_secs(150) {
-            break Err("llama.cpp не успела написать текст за 150 секунд.");
+            break Err("Истекло время ожидания llama.cpp.");
         }
         thread::sleep(Duration::from_millis(80));
     };
@@ -155,12 +177,12 @@ pub fn generate(
         .ok_or("Не удалось прочитать ответ llama.cpp")?;
     let output = String::from_utf8_lossy(&output);
     // llama-cli can emit its banner and a footer even in simple IO mode.
-    let first = output
-        .rfind("{\"verse1\":")
-        .ok_or("llama.cpp не вернула текст песни")?;
-    let last = output
-        .rfind('}')
-        .filter(|&n| n > first)
-        .ok_or("llama.cpp вернула неполный текст")?;
-    Ok(output[first..=last].to_owned())
+    let first = output.rfind(key).ok_or("llama.cpp не вернула текст")?;
+    let end = match task {
+        Task::Song { .. } => output.rfind("\n[End]"),
+        Task::Translate(_) => output.rfind('}').map(|i| i + 1),
+    }
+    .filter(|&i| i > first)
+    .ok_or("llama.cpp вернула неполный текст")?;
+    Ok(output[first..end].to_owned())
 }

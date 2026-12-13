@@ -398,7 +398,10 @@ fn produce(ace: &Ace, state: &Shared, mut track: Track, replay: bool, epoch: u64
                 return Ok(());
             }
             match result {
-                Ok(text) => lyrics = text,
+                Ok(song) => {
+                    track.title = song.title;
+                    lyrics = song.lyrics;
+                }
                 Err(e) if settings.mode == VocalMode::Sometimes => {
                     track.vocal = None;
                     r.error = format!("{e} Продолжаем без вокала.");

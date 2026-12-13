@@ -3,6 +3,8 @@ import './style.css'
 import { invoke, isTauri } from '@tauri-apps/api/core'
 import {
   createElement,
+  Copy,
+  Languages,
   AudioLines,
   Radio,
   History,
@@ -69,6 +71,8 @@ const $ = <T extends HTMLElement = HTMLElement>(query: string) => document.query
 const input = (id: string) => $<HTMLInputElement>('#' + id)
 const icon = (node: IconNode) => createElement(node, { 'aria-hidden': 'true' }).outerHTML
 const icons = {
+  Copy,
+  Languages,
   RefreshCw,
   Maximize,
   Minimize,
@@ -126,7 +130,8 @@ for (const el of document.querySelectorAll<HTMLElement>('[data-icon]')) {
 
 $('#moods').innerHTML = moods
   .map(
-    (m) => `<button data-mood="${m.id}" style="--tone:${m.color}">${icon(moodIcons[m.id] ?? AudioLines)}${m.name}</button>`,
+    (m) =>
+      `<button data-mood="${m.id}" style="--tone:${m.color}">${icon(moodIcons[m.id] ?? AudioLines)}${m.name}</button>`,
   )
   .join('')
 $('#waves').innerHTML = waves
@@ -146,6 +151,46 @@ registerCovers()
 const show = (el: HTMLElement, text: string) => {
   if (el.textContent !== text) el.textContent = text
 }
+
+// Only move the name. The tempo, recommendation label and lyrics button stay put.
+const titleWindow = $('#track-title')
+const titleStrip = $('#track-title > span')
+const [titleText, titleRepeat] = titleStrip.querySelectorAll('bdi')
+let titleScroll: Animation | undefined
+function measureTitle() {
+  titleScroll?.cancel()
+  titleScroll = undefined
+  titleWindow.scrollLeft = 0
+  const scroll = !motion.matches && titleStrip.offsetWidth > titleWindow.clientWidth
+  titleWindow.classList.toggle('scrolling', scroll)
+  show(titleRepeat, scroll ? titleWindow.title : '')
+  if (!scroll) return
+
+  // The second copy reaches the starting position exactly as the loop resets.
+  const distance = titleRepeat.offsetLeft
+  const hold = 1600
+  const duration = hold + (distance / 36) * 1000
+  titleScroll = titleStrip.animate(
+    [
+      { transform: 'translateX(0)' },
+      { transform: 'translateX(0)', offset: hold / duration },
+      { transform: 'translateX(-' + distance + 'px)' },
+    ],
+    { duration, iterations: Infinity },
+  )
+}
+const titleObserver = new ResizeObserver(measureTitle)
+titleObserver.observe(titleWindow)
+titleObserver.observe(titleStrip)
+motion.addEventListener('change', measureTitle)
+function showTrackTitle(name: string) {
+  if (titleText.textContent === name) return
+  titleWindow.hidden = !name
+  titleWindow.title = name
+  titleText.textContent = name
+  measureTitle()
+}
+
 const setIcon = (el: HTMLElement, name: string, node: IconNode, title = name) => {
   if (el.title === title && el.dataset.ready) return
   el.innerHTML = icon(node)
@@ -237,20 +282,11 @@ function render() {
   show($('#air'), starting ? phase : current ? (s.playing ? 'В эфире' : 'На паузе') : 'Моя волна')
   show($('#title'), station.name)
   $('#lyrics').hidden = !current?.vocal
-  const changing = s.changing && current
-  show(
-    $('#details'),
-    current
-      ? [
-          changing ? wave(current.tune.wave).name : '',
-          current.title,
-          current.bpm + ' BPM',
-          current.personal && !changing ? 'По вашим лайкам' : '',
-        ]
-          .filter(Boolean)
-          .join('  ·  ')
-      : station.genre,
-  )
+  showTrackTitle(current?.title ?? '')
+  if (current) {
+    const note = s.changing ? wave(current.tune.wave).name : current.personal ? 'По вашим лайкам' : ''
+    show($('#details'), '·  ' + current.bpm + ' BPM' + (note ? '  ·  ' + note : ''))
+  } else show($('#details'), station.genre)
   const btn = $('#play')
   const action = s.playing ? 'Пауза' : 'Включить радио'
   setIcon(btn, action, s.playing ? Pause : Play, action + ' (Пробел)')
@@ -268,6 +304,7 @@ function render() {
   show($('#duration'), s.duration ? clock(s.duration) : '–:––')
   $('.timeline div').style.width = (s.duration ? Math.min(100, (100 * s.position) / s.duration) : 0) + '%'
   const caption = $('#up-next')
+  caption.title = s.playing && current && s.ready && s.pending ? s.pending.title : ''
   if (starting) {
     show(caption, s.buffered > 0 ? 'Буферизация · ' + Math.floor(s.buffered) + ' с' : '')
   } else if (s.playing && current) {

@@ -93,6 +93,7 @@ impl Tune {
 pub struct Track {
     pub id: String,
     pub tune: Tune,
+    #[serde(deserialize_with = "read_title")]
     pub title: String,
     pub instrument: String,
     pub rhythm: String,
@@ -101,6 +102,35 @@ pub struct Track {
     pub personal: bool,
     #[serde(default)]
     pub vocal: Option<Vocal>,
+}
+
+// Older tracks may have a Markdown title followed by a translation that
+// stopped at the old llama.cpp character limit. Keep complete subtitles.
+pub fn plain_title(raw: &str) -> String {
+    let text = raw
+        .replace(['*', '`'], "")
+        .replace("__", "")
+        .replace("~~", "");
+    let mut title = text.trim();
+    if title.starts_with('#') && title.trim_start_matches('#').starts_with(' ') {
+        title = title.trim_start_matches('#').trim_start();
+    }
+    for (open, close) in [('(', ')'), ('（', '）')] {
+        if let Some((name, suffix)) = title.rsplit_once(open) {
+            if !name.trim().is_empty() && !suffix.contains(close) {
+                title = name.trim_end();
+            }
+        }
+    }
+    title
+        .trim_matches(['"', '«', '»', '“', '”', '_'])
+        .trim()
+        .to_owned()
+}
+
+// Only normalize display metadata. Owned.title must match ACE verbatim.
+fn read_title<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<String, D::Error> {
+    Ok(plain_title(&String::deserialize(deserializer)?))
 }
 
 impl Track {
@@ -118,12 +148,9 @@ impl Track {
         (wave, mood)
     }
 
-    pub fn theme(&self) -> String {
+    pub fn lyric_setting(&self) -> (&str, &str) {
         let (wave, mood) = self.station();
-        format!(
-            "«{}». Место действия — {}. Настроение — {}",
-            self.title, wave.name, mood.name
-        )
+        (&wave.name, &mood.name)
     }
 
     pub fn caption(&self) -> String {
@@ -286,6 +313,27 @@ impl Profile {
 mod tests {
     use super::*;
     use rand::{rngs::StdRng, SeedableRng};
+
+    #[test]
+    fn old_titles_are_cleaned_without_changing_ace_ownership() {
+        let raw = "**Орбита Мечтателя** (Orbit of the Enn";
+        let mut profile = Profile::default();
+        let mut track = profile.generate(&mut rand::rng());
+        track.title = raw.into();
+        profile.played(track.clone());
+        profile.likes.push(track);
+        let mut data = serde_json::to_value(profile).unwrap();
+        data["owned"] = serde_json::json!([{
+            "id":"one","title":raw,"workspace":"radio","seed":1,"caption":"test"
+        }]);
+        let restored: Profile = serde_json::from_value(data).unwrap();
+        assert_eq!(restored.history[0].title, "Орбита Мечтателя");
+        assert_eq!(restored.likes[0].title, "Орбита Мечтателя");
+        assert_eq!(restored.owned[0].title, raw);
+        assert_eq!(plain_title("## __«На орбите»__"), "На орбите");
+        assert_eq!(plain_title("`遠い空`（夜）"), "遠い空（夜）");
+        assert_eq!(plain_title("**Side_A** (Mix #2)"), "Side_A (Mix #2)");
+    }
 
     #[test]
     fn older_profiles_keep_instrumental_history() {

@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#101012" />
+    <title>ACE Radio</title>
+    <link rel="icon" href="/mark.svg" />
+    <script type="module" src="/src/main.ts"></script>
+  </head>
+  <body>
+    <header>
+      <div class="wrap top">
+        <div class="wordmark"><img src="/mark.svg" alt="" width="38" height="38" />ACE Radio</div>
+        <nav aria-label="Разделы">
+          <button data-tab="radio" aria-current="page"><i data-icon="Radio"></i>Радио</button>
+          <button data-tab="likes"><i data-icon="Heart"></i>Избранное</button>
+          <button data-tab="history"><i data-icon="History"></i>История</button>
+        </nav>
+        <div class="service">
+          <span id="connection"><i></i>ACE Music</span>
+          <button id="settings" class="plain" aria-label="Настройки" title="Настройки">
+            <i data-icon="Settings"></i>
+          </button>
+        </div>
+      </div>
+    </header>
+    <main class="wrap">
+      <section class="hero" aria-label="Плеер" tabindex="-1">
+        <img class="cover" id="art" src="/art/city.webp" alt="" />
+        <canvas class="scene" aria-hidden="true"></canvas>
+        <div id="glow" aria-hidden="true"></div>
+        <div class="shade"></div>
+        <button
+          id="fullscreen"
+          class="round"
+          aria-label="На весь экран"
+          title="На весь экран (F11)"
+          aria-keyshortcuts="F11"
+        >
+          <i data-icon="Maximize"></i>
+          <i data-icon="Minimize"></i>
+        </button>
+        <div class="hero-content">
+          <div class="label"><i data-icon="AudioLines"></i><span id="air">Моя волна</span></div>
+          <h1 id="title">Ночной город</h1>
+          <div class="subtitle" id="details"></div>
+          <div class="controls">
+            <button id="play" class="round" aria-label="Включить радио" title="Включить радио (Пробел)">
+              <i data-icon="Play"></i>
+            </button>
+            <button id="skip" class="round" title="Следующий трек" aria-label="Следующий трек">
+              <i data-icon="SkipForward"></i>
+            </button>
+            <button id="like" class="round" aria-label="В избранное" title="В избранное">
+              <i data-icon="Heart"></i>
+            </button>
+            <span class="split"></span>
+            <button id="mute" class="plain" aria-label="Без звука" title="Без звука">
+              <i data-icon="Volume2"></i>
+            </button>
+            <input type="range" min="0" max="100" value="65" id="volume" aria-label="Громкость" />
+          </div>
+        </div>
+        <div class="track" hidden>
+          <canvas id="spectrum" width="600" height="120" aria-hidden="true" hidden></canvas>
+          <div id="progress">
+            <span id="time"></span>
+            <div class="timeline"><div></div></div>
+            <span id="duration"></span>
+          </div>
+          <div id="up-next"></div>
+        </div>
+      </section>
+      <div id="error" role="alert" hidden></div>
+      <div id="radio">
+        <section>
+          <h2>Настроение</h2>
+          <div id="moods" role="group" aria-label="Настроение"></div>
+        </section>
+        <section>
+          <div class="row">
+            <h2>Тематические волны</h2>
+            <div class="arrows">
+              <button id="prev" class="round" aria-label="Волны слева">
+                <i data-icon="ChevronLeft"></i>
+              </button>
+              <button id="next" class="round" aria-label="Волны справа">
+                <i data-icon="ChevronRight"></i>
+              </button>
+            </div>
+          </div>
+          <div id="waves" role="group" aria-label="Тематические волны"></div>
+        </section>
+      </div>
+      <section id="library" hidden>
+        <h2></h2>
+        <div id="list"></div>
+      </section>
+    </main>
+    <dialog id="options" aria-labelledby="dialog-title">
+      <div class="row">
+        <h2 id="dialog-title">Настройки</h2>
+        <button class="plain" id="close" aria-label="Закрыть"><i data-icon="X"></i></button>
+      </div>
+      <div class="setting">
+        <label for="personal">Учитывать мои лайки</label>
+        <input id="personal" type="checkbox" role="switch" checked />
+        <p>
+          В новых треках чаще звучат инструменты и ритмы из избранного. Выбранные волна и настроение остаются
+          основой.
+        </p>
+      </div>
+      <div class="setting">
+        <label for="covers">Живые обложки</label>
+        <input id="covers" type="checkbox" role="switch" />
+      </div>
+      <div class="setting">
+        <label for="animations">Анимация в такт музыке</label>
+        <input id="animations" type="checkbox" role="switch" />
+      </div>
+      <div class="setting">
+        <label for="fade">Плавный переход</label><output id="seconds" for="fade">5 с</output>
+        <input type="range" id="fade" min="1" max="10" value="5" />
+      </div>
+      <div class="setting">
+        <strong>ACE Music</strong><span id="status"></span>
+        <p>
+          Генерация идёт на этом компьютере. Радио хранит в ACE избранное и последние 12 треков. При задержке
+          генерации текущий трек зацикливается.
+        </p>
+      </div>
+    </dialog>
+    <div id="toast" role="status" hidden></div>
+  </body>
+</html>

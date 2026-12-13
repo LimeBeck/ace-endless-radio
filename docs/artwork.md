@@ -1,0 +1,29 @@
+# Иллюстрации волн
+
+Созданы встроенным инструментом imagegen. В приложении используются локальные WebP. При смене волн сеть для обложек не нужна.
+
+Движение объектов рассчитывается в [сценах Canvas 2D](../src/covers), отдельно для каждой волны. [Смотреть видео](live-covers.mp4).
+
+## Древний Китай
+
+[china.webp](../public/art/china.webp)
+
+Use case: stylized-concept. Create a beautiful panoramic 3:1 cinematic illustration for a music station background, one uninterrupted scene edge to edge. The theme is ancient China. Match an exquisitely detailed hand painted retro anime movie background with the grace of traditional Chinese shan shui landscape painting, subtle grain, layered ink-wash mountains. Dramatic blue-green jade misty karst mountain valley at golden sunrise, a glowing pale amber rising sun at x=57%, y=38%. A beautifully detailed small ancient Chinese wooden pavilion with layered sweeping upturned tiled eaves and rich vermilion pillars and warm golden hanging lanterns on a jutting rocky ledge on the RIGHT, centered at x=76%, y=51%, surrounded by gnarled pines and crimson maple branches creeping in from upper right. A narrow silver white WATERFALL streams clearly down a vertical rocky cliff between x=60% and x=70%, dropping from a small pool by the temple to a misty turquoise river below, visible foam and spray at the base. Tiny wooden footbridge. Reflections on winding water. Dark silhouettes of trees framing foreground left. LEFT third deep dark muted teal in shadow with few details so a title can be placed there later. Rich teal mountains fading into layers of cream and golden morning mist on right. Poetic serene and majestic. Keep the main subjects WITHIN middle 55% HEIGHT for a wide horizontal crop. Absolutely NO text or lettering, characters, calligraphy, signatures, logos, symbols, modern objects, people, birds or UI. No border.
+
+## Ночной город
+
+[city.webp](../public/art/city.webp)
+
+Ultra-wide 3:1 full-bleed landscape illustration as background art of a music radio player. Late summer evening, a neon violet Japanese city skyline at magical sunset, viewed from a rooftop, looking over a river. A HUGE luminous peach-pink setting sun disk perfectly round, centered at x=70%, y=49%, behind the skyline. Sun diameter approx 46 percent of image height. A few fine horizontal wisps cutting across the sun, neon coral, warm red and soft apricot clouds at horizon, magenta reflections on the water. Very dark indigo-purple skyscrapers with a glittering scattering of tiny orange lit windows, silhouetted antennae, one elegant Tokyo lattice tower near x=83%, a few telephone wires coming from upper right corner, little distant birds, pinprick stars and delicate lavender clouds across dark plum night sky. The whole left third in deep midnight shadow with few details, deep dark blue rooftops, opens up to the light on right. Crisp graphic composition with artful cinematic layering, sublime atmospheric depth of a hand painted retro anime film background with subtle analog print grain, rich saturated synthwave album cover art, dark foreground. NO people, NO text letters or typography, no logos, borders or UI, no grid. Keep skyline and light within middle 55 percent of height to work as a very wide horizontal crop.
+
+## Остальные шесть волн
+
+Вторая иллюстрация разделена на шесть панелей. В порядке слева направо и сверху вниз получились [morning.webp](../public/art/morning.webp), [space.webp](../public/art/space.webp), [jazz.webp](../public/art/jazz.webp), [sea.webp](../public/art/sea.webp), [forest.webp](../public/art/forest.webp), [road.webp](../public/art/road.webp).
+
+Create a single master artwork, a six-panel illustrated music collection, in a strict TWO COLUMN by THREE ROW rectangular GRID of SIX picture scenes. Landscape canvas aspect ratio 3:2, so each tile is a wide 2.25:1 panoramic illustration. The six illustrations have EXACTLY equal width and height and meet edge to edge with NO borders NO gutters or frames. Absolutely no text, letters, captions, typography, UI or watermarks in any panel. For all six use the same lush art direction: magical cinematic hand-painted nostalgic anime movie backgrounds, bold, layered graphic silhouettes, sublime atmospheric depth, retro illustration, beautiful print grain detail, artful colorful music album sleeve mood. Each has its own striking and distinct color palette. Each scene has its main subject a little right of center, middle height.
+TOP LEFT: cozy sunlit Japanese lo-fi music room with a cat silhouetted on the windowsill, potted plants, a mug and books against an open window overlooking a sunlit town, golden cream, honey and sage, warm orange and green.
+TOP RIGHT: deep blue and electric cyan outer space landscape, magnificent enormous blue ringed Saturn above a barren rocky alien landscape, little astronaut on the right, glowing grains of stars and nebula, vivid blue.
+MIDDLE LEFT: moody romantic late-night jazz club, burnished gold saxophone on a stand near a big black grand piano on an amber stage under a spotlight in front of rich red velvet curtains, dramatic shadows, deep reds and orange.
+MIDDLE RIGHT: turquoise ocean coast with palm tree silhouettes, golden summer and pink clouds at sunset over beautiful curling waves and the distant headland, tropical paradise, bright aqua and peach.
+BOTTOM LEFT: mysterious layered foggy alpine forest valley, pine trees in silhouette at the sides, receding misty mountain peaks and winding narrow river running through center, tiny sun rays in haze, rich emerald and desaturated mint green.
+BOTTOM RIGHT: road trip in the American southwest desert, small vintage red muscle car from behind driving away into the distance on asphalt highway between towering monumental red rock mesas under streaky yellow and fiery orange setting sun, a dusty orange sky. No people except tiny astronaut.

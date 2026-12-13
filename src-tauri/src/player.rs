@@ -1,0 +1,362 @@
+use crate::meter::Meter;
+use crate::music::{Profile, Track, Tune};
+use rodio::{OutputStreamBuilder, Source};
+use std::{
+    sync::{Arc, Mutex},
+    thread,
+    time::Duration,
+};
+
+pub const RATE: usize = 48000;
+pub const CHANNELS: usize = 2;
+const HZ: usize = RATE * CHANNELS;
+pub type Shared = Arc<Mutex<Radio>>;
+
+pub struct Clip {
+    pub track: Track,
+    pub pcm: Vec<f32>,
+    pub done: bool,
+    planned_seconds: Option<f32>,
+    pos: usize,
+}
+
+impl Clip {
+    pub fn new(track: Track) -> Self {
+        Self {
+            track,
+            pcm: Vec::new(),
+            done: false,
+            planned_seconds: None,
+            pos: 0,
+        }
+    }
+
+    pub fn set_plan(&mut self, seconds: f32) {
+        if seconds > 0. && seconds <= 600. {
+            self.planned_seconds = Some(seconds);
+            if self.pcm.is_empty() {
+                self.pcm.reserve((seconds.ceil() as usize + 2) * HZ);
+            }
+        }
+    }
+
+    pub fn duration(&self) -> Option<f32> {
+        if self.done {
+            Some(self.buffered())
+        } else {
+            self.planned_seconds
+                .map(|seconds| seconds.max(self.buffered()))
+        }
+    }
+
+    pub fn ready(&self) -> bool {
+        self.pcm.len() >= HZ * 8 || self.done && !self.pcm.is_empty()
+    }
+
+    pub fn position(&self) -> f32 {
+        self.pos as f32 / HZ as f32
+    }
+
+    pub fn buffered(&self) -> f32 {
+        self.pcm.len() as f32 / HZ as f32
+    }
+
+    fn left(&self) -> usize {
+        self.pcm.len().saturating_sub(self.pos)
+    }
+}
+
+struct Fade {
+    outgoing: Clip,
+    length: usize,
+    offset: usize,
+}
+
+#[derive(Default)]
+pub struct Radio {
+    pub profile: Profile,
+    pub meter: Meter,
+    pub current: Option<Clip>,
+    pub next: Option<Clip>,
+    pub replay: Option<Track>,
+    pub playing: bool,
+    pub change: bool,
+    pub epoch: u64,
+    pub online: bool,
+    pub phase: &'static str,
+    pub error: String,
+    pub audio_error: String,
+    pub storage_error: bool,
+    pub dirty: bool,
+    pub closing: bool,
+    fade: Option<Fade>,
+    looping: bool,
+    level: f32,
+}
+
+impl Radio {
+    pub fn tune(&mut self, tune: Tune, replay: Option<Track>) -> Result<(), String> {
+        if !tune.valid() {
+            return Err("Неизвестная волна или настроение".into());
+        }
+        self.profile.tune = tune;
+        self.dirty = true;
+        self.epoch += 1;
+        self.replay = replay;
+        self.next = None;
+        self.change = true;
+        self.error.clear();
+        self.phase = "waiting";
+        Ok(())
+    }
+
+    pub fn skip(&mut self) {
+        if !self.playing && self.current.is_none() {
+            return;
+        }
+        self.change = true;
+        self.playing = true;
+        if self.next.is_none() && self.replay.is_some() {
+            self.epoch += 1;
+            self.replay = None;
+        }
+    }
+
+    pub fn clip_mut(&mut self, id: &str) -> Option<&mut Clip> {
+        self.current
+            .iter_mut()
+            .chain(&mut self.next)
+            .find(|c| c.track.id == id)
+    }
+
+    pub fn keep(&self, id: &str) -> bool {
+        self.profile.find(id).is_some()
+            || self.next.as_ref().is_some_and(|t| t.track.id == id)
+            || self.replay.as_ref().is_some_and(|t| t.id == id)
+    }
+
+    fn promote(&mut self, fade: usize) {
+        let new = self.next.take().unwrap();
+        self.profile.played(new.track.clone());
+        self.dirty = true;
+        self.change = false;
+        self.looping = false;
+        self.fade = self.current.replace(new).and_then(|old| {
+            let length = fade.min(old.left());
+            (length > 0).then_some(Fade {
+                outgoing: old,
+                length,
+                offset: 0,
+            })
+        });
+    }
+
+    // Called in 10 ms stereo blocks by rodio, independent of the webview's frame rate.
+    fn render(&mut self, block: &mut [f32]) {
+        block.fill(0.0);
+        if !self.playing {
+            self.meter.reset();
+            return;
+        }
+        let fade = self.profile.fade as usize * HZ;
+        let ready = self.next.as_ref().is_some_and(Clip::ready);
+        let ending = self
+            .current
+            .as_ref()
+            .is_some_and(|c| c.done && c.left() <= fade);
+        if ready && (self.current.is_none() || self.change || ending || self.looping) {
+            let n = if self.change { fade.min(HZ * 2) } else { fade };
+            self.promote(n.min(self.next.as_ref().unwrap().pcm.len() / 4));
+        }
+        let Some(c) = self.current.as_mut() else {
+            return;
+        };
+        let gain = (self.profile.volume as f32 / 100.0).powi(2);
+        let overlap = (HZ * 2).min(c.pcm.len() / 4) / 2 * 2;
+        for frame in block.as_chunks_mut::<2>().0 {
+            // An unusually slow generation or an outage should never leave a gap.
+            if c.left() < 2 {
+                c.pos = overlap;
+                self.looping = true;
+            }
+            let mut pair = [c.pcm[c.pos], c.pcm[c.pos + 1]];
+            if let Some(f) = &mut self.fade {
+                let x = f.offset as f32 / f.length as f32;
+                for (ch, s) in pair.iter_mut().enumerate() {
+                    *s = *s * x.sqrt() + f.outgoing.pcm[f.outgoing.pos + ch] * (1.0 - x).sqrt();
+                }
+                f.offset += 2;
+                f.outgoing.pos += 2;
+                if f.offset >= f.length {
+                    self.fade = None;
+                }
+            } else if c.left() <= overlap && !ready {
+                let offset = overlap - c.left();
+                let x = offset as f32 / overlap as f32;
+                for (ch, s) in pair.iter_mut().enumerate() {
+                    *s = *s * (1.0 - x).sqrt() + c.pcm[offset + ch] * x.sqrt();
+                }
+            }
+            *frame = pair;
+            c.pos += 2;
+        }
+        // Analyze after crossfading and before the user's volume control.
+        self.meter.process(block);
+        for frame in block.as_chunks_mut::<2>().0 {
+            self.level += (gain - self.level) * 0.005;
+            for sample in frame {
+                *sample = (*sample * self.level).clamp(-1., 1.);
+            }
+        }
+    }
+}
+
+struct Stream {
+    state: Shared,
+    block: [f32; HZ / 100],
+    index: usize,
+}
+
+impl Iterator for Stream {
+    type Item = f32;
+    fn next(&mut self) -> Option<f32> {
+        if self.index == self.block.len() {
+            self.state.lock().unwrap().render(&mut self.block);
+            self.index = 0;
+        }
+        let v = self.block[self.index];
+        self.index += 1;
+        Some(v)
+    }
+}
+impl Source for Stream {
+    fn current_span_len(&self) -> Option<usize> {
+        None
+    }
+    fn channels(&self) -> u16 {
+        CHANNELS as u16
+    }
+    fn sample_rate(&self) -> u32 {
+        RATE as u32
+    }
+    fn total_duration(&self) -> Option<Duration> {
+        None
+    }
+}
+
+pub fn audio_thread(state: Shared) {
+    let mut output = None;
+    loop {
+        let (playing, closing) = {
+            let r = state.lock().unwrap();
+            (r.playing, r.closing)
+        };
+        if closing {
+            break;
+        }
+        if playing && output.is_none() {
+            match OutputStreamBuilder::open_default_stream() {
+                Ok(mut device) => {
+                    device.log_on_drop(false);
+                    device.mixer().add(Stream {
+                        state: state.clone(),
+                        block: [0.; HZ / 100],
+                        index: HZ / 100,
+                    });
+                    output = Some(device);
+                }
+                Err(e) => {
+                    let mut r = state.lock().unwrap();
+                    r.audio_error = format!(
+                        "Не удалось открыть аудиовыход. Проверьте устройство и нажмите Play. ({e})"
+                    );
+                    r.playing = false;
+                }
+            }
+        } else if !playing {
+            output = None;
+        }
+        thread::sleep(Duration::from_millis(100));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    fn clip(id: &str, value: f32) -> Clip {
+        let mut track = Profile::default().generate(&mut rand::rng());
+        track.id = id.into();
+        let mut clip = Clip::new(track);
+        clip.pcm = vec![value; HZ * 5];
+        clip.done = true;
+        clip
+    }
+
+    #[test]
+    fn duration_uses_the_plan_until_the_audio_is_complete() {
+        let mut c = Clip::new(Profile::default().generate(&mut rand::rng()));
+        assert_eq!(c.duration(), None);
+        c.set_plan(0.);
+        assert_eq!(c.duration(), None);
+        c.set_plan(196.5);
+        assert_eq!(c.duration(), Some(196.5));
+        c.pcm.extend([0.; HZ / 10]);
+        c.done = true;
+        assert_eq!(c.duration(), Some(0.1));
+    }
+
+    #[test]
+    fn advance_fade_and_pause() {
+        let mut r = Radio {
+            playing: true,
+            next: Some(clip("a", 0.5)),
+            ..Default::default()
+        };
+        r.profile.fade = 1;
+        let mut block = [0.; HZ / 100];
+        r.render(&mut block);
+        r.next = Some(clip("b", -0.5));
+        r.playing = false;
+        r.render(&mut block);
+        assert!(block.iter().all(|&x| x == 0.));
+        assert_eq!(r.current.as_ref().unwrap().pos, block.len());
+        r.playing = true;
+        for _ in 0..400 {
+            r.render(&mut block)
+        }
+        assert_eq!(r.current.as_ref().unwrap().track.id, "b");
+        assert!(block[0] > 0.1);
+        for _ in 0..100 {
+            r.render(&mut block)
+        }
+        assert!(block[0] < -0.1);
+        assert_eq!(r.profile.history.len(), 2);
+    }
+
+    #[test]
+    fn no_silence_during_stall_and_tuning_drops_stale_queue() {
+        let mut r = Radio {
+            playing: true,
+            current: Some(clip("a", 0.5)),
+            next: Some(clip("b", 0.3)),
+            ..Default::default()
+        };
+        r.tune(
+            Tune {
+                wave: "sea".into(),
+                mood: "focus".into(),
+            },
+            None,
+        )
+        .unwrap();
+        assert!(r.next.is_none());
+        let mut block = [0.; HZ / 100];
+        for _ in 0..1500 {
+            r.render(&mut block);
+            assert!(block.iter().all(|&x| x > 0.));
+        }
+        r.next = Some(clip("c", 0.4));
+        r.render(&mut block);
+        assert_eq!(r.current.unwrap().track.id, "c");
+    }
+}

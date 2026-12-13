@@ -18,7 +18,9 @@
           <button data-tab="history"><i data-icon="History"></i>История</button>
         </nav>
         <div class="service">
-          <span id="connection"><i></i>ACE Music</span>
+          <span id="connection" role="img" aria-label="ACE Music">
+            <i data-icon="CircleCheck"></i><i data-icon="Unplug"></i><span>ACE Music</span>
+          </span>
           <button id="settings" class="plain" aria-label="Настройки" title="Настройки">
             <i data-icon="Settings"></i>
           </button>
@@ -42,7 +44,7 @@
           <i data-icon="Minimize"></i>
         </button>
         <div class="hero-content">
-          <div class="label"><i data-icon="AudioLines"></i><span id="air">Моя волна</span></div>
+          <div class="label"><i data-icon="AudioLines"></i><span id="air" role="status">Моя волна</span></div>
           <h1 id="title">Ночной город</h1>
           <div class="subtitle">
             <span id="track-title" hidden><span><bdi></bdi><bdi aria-hidden="true"></bdi></span></span>
@@ -73,11 +75,23 @@
             <div class="timeline"><div></div></div>
             <span id="duration"></span>
           </div>
-          <div id="up-next"></div>
+          <div role="status" aria-atomic="true">
+            <div id="target"></div>
+            <div id="up-next"></div>
+          </div>
         </div>
       </section>
       <div id="error" role="alert" hidden></div>
       <div id="radio">
+        <div id="dock" hidden>
+          <div class="wrap">
+            <button id="dock-play" aria-label="Включить радио"></button>
+            <button id="back-to-player" title="К плееру">
+              <span><b></b><span id="dock-status"></span></span>
+              <span>К плееру</span><i data-icon="ArrowUp"></i>
+            </button>
+          </div>
+        </div>
         <section>
           <h2>Настроение</h2>
           <div id="moods" role="group" aria-label="Настроение"></div>

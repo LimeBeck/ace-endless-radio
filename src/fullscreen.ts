@@ -15,7 +15,8 @@ export function initFullscreen(desktop: boolean, dialog: HTMLDialogElement, repo
     document.body.classList.remove('quiet')
     if (!active) return
     timer = window.setTimeout(() => {
-      if (player.querySelector('button:active, input:active')) return reveal()
+      // Only hide the chrome when there is no keyboard target left on screen.
+      if (player.querySelector('button:active, input:active, :focus-visible')) return
       document.body.classList.add('quiet')
     }, 3000)
   }
@@ -70,7 +71,7 @@ export function initFullscreen(desktop: boolean, dialog: HTMLDialogElement, repo
   player.ondblclick = (e) => {
     if (!(e.target as Element).closest('button, input, .track')) void change()
   }
-  for (const event of ['pointermove', 'pointerdown', 'focusin']) {
+  for (const event of ['pointermove', 'pointerdown', 'pointerup', 'focusin', 'focusout']) {
     player.addEventListener(event, () => {
       if (active) reveal()
     })

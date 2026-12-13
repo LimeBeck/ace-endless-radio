@@ -3,6 +3,11 @@ import './style.css'
 import { invoke, isTauri } from '@tauri-apps/api/core'
 import {
   createElement,
+  Check,
+  ArrowUp,
+  CircleCheck,
+  Clock3,
+  Unplug,
   Copy,
   Languages,
   AudioLines,
@@ -34,43 +39,15 @@ import { animateMusic } from './visualizer'
 import { enableCovers, registerCovers } from './covers'
 import { initFullscreen } from './fullscreen'
 import { initVocals, type Vocals } from './vocals'
-
-type Tune = { wave: string; mood: string }
-type Track = {
-  id: string
-  title: string
-  tune: Tune
-  bpm: number
-  personal: boolean
-  vocal: { language: string | null } | null
-}
-type Snapshot = {
-  tune: Tune
-  playing: boolean
-  online: boolean
-  error: string
-  phase: string
-  volume: number
-  personal: boolean
-  vocals: Vocals
-  animations: boolean | null
-  covers: boolean | null
-  fade: number
-  history: Track[]
-  likes: Track[]
-  current: Track | null
-  pending: Track | null
-  buffered: number
-  position: number
-  duration: number | null
-  changing: boolean
-  ready: boolean
-}
+import { onAir, type Snapshot, type Track, type Tune } from './onAir'
 
 const $ = <T extends HTMLElement = HTMLElement>(query: string) => document.querySelector<T>(query)!
 const input = (id: string) => $<HTMLInputElement>('#' + id)
 const icon = (node: IconNode) => createElement(node, { 'aria-hidden': 'true' }).outerHTML
 const icons = {
+  ArrowUp,
+  CircleCheck,
+  Unplug,
   Copy,
   Languages,
   RefreshCw,
@@ -131,7 +108,7 @@ for (const el of document.querySelectorAll<HTMLElement>('[data-icon]')) {
 $('#moods').innerHTML = moods
   .map(
     (m) =>
-      `<button data-mood="${m.id}" style="--tone:${m.color}">${icon(moodIcons[m.id] ?? AudioLines)}${m.name}</button>`,
+      `<button data-mood="${m.id}" style="--tone:${m.color}">${icon(moodIcons[m.id] ?? AudioLines)}${icon(Check)}${m.name}</button>`,
   )
   .join('')
 $('#waves').innerHTML = waves
@@ -140,7 +117,7 @@ $('#waves').innerHTML = waves
       `<button data-wave="${w.id}">
     <div class="pic"><img src="/art/${w.id}.webp" data-art="${w.id}" alt="" draggable="false" />
     <canvas class="scene" aria-hidden="true"></canvas>
-    <span class="badge">${icon(AudioLines)}</span></div>
+    <span class="badge">${icon(Check)}</span></div>
     <b>${w.name}</b><span>${w.genre}</span>
   </button>`,
   )
@@ -161,6 +138,8 @@ function measureTitle() {
   titleScroll?.cancel()
   titleScroll = undefined
   titleWindow.scrollLeft = 0
+  // With reduced motion a long title remains scrollable with the arrow keys.
+  titleWindow.tabIndex = motion.matches && titleWindow.scrollWidth > titleWindow.clientWidth ? 0 : -1
   const scroll = !motion.matches && titleStrip.offsetWidth > titleWindow.clientWidth
   titleWindow.classList.toggle('scrolling', scroll)
   show(titleRepeat, scroll ? titleWindow.title : '')
@@ -210,6 +189,21 @@ function slider(el: HTMLInputElement, value: number) {
   el.style.setProperty('--value', ((value - +el.min) / (+el.max - +el.min)) * 100 + '%')
 }
 const liked = (track: Track) => s.likes.some((t) => track.id === t.id)
+
+// Keep the current action and feedback in reach when browsing the lower rows.
+const dock = $('#dock')
+const dockStatus = $('#dock-status')
+new IntersectionObserver(([entry]) => {
+  dock.hidden = entry.isIntersecting || entry.boundingClientRect.bottom > 0
+}).observe($('#play'))
+
+function showError(message: string, context = '') {
+  $('#error').hidden = !message
+  show($('#error'), message)
+  dock.classList.toggle('error', !!message)
+  if (message) show(dockStatus, context ? context + ' · ' + message : message)
+}
+
 let libraryKey = ''
 function library() {
   if (tab === 'radio') return
@@ -250,27 +244,17 @@ function library() {
   registerCovers()
 }
 
-const phaseText: Record<string, string> = {
-  lyrics: 'Пишем текст песни',
-  starting: 'Запускаем ACE Music',
-  warming: 'Загружаем модели',
-  queued: 'В очереди ACE',
-  request: 'Готовим эфир',
-  waiting: 'Настраиваем волну',
-  generating: 'Создаём музыку',
-  replay: 'Загружаем запись',
-  retry: 'Повторяем попытку',
-  ready: 'Включаем эфир',
-}
-
 function render() {
-  const current = s.current,
-    station = wave(s.tune.wave)
+  const current = s.current
+  const { stationId, air, caption, target } = onAir(s, wave(s.tune.wave).name, mood(s.tune.mood).name)
+  const station = wave(stationId)
   const starting = s.playing && !current
-  const phase = phaseText[s.phase] || 'Готовим эфир'
   const online = $('#connection')
   online.classList.toggle('online', s.online)
-  online.title = s.online ? 'Локальный сервис ACE Music подключён' : 'Для запуска ACE Music включите радио'
+  online.title = s.online
+    ? 'Локальный сервис ACE Music подключён'
+    : s.playing ? 'ACE Music не готов' : 'Для запуска ACE Music включите радио'
+  online.setAttribute('aria-label', s.online ? 'ACE Music подключён' : 'ACE Music не готов')
   show($('#status'), s.online ? 'Подключён' : 'Нет связи')
   const art = $<HTMLImageElement>('#art')
   if (art.dataset.art !== station.id) {
@@ -279,17 +263,23 @@ function render() {
     art.dataset.art = station.id
     art.src = '/art/' + station.id + '.webp'
   }
-  show($('#air'), starting ? phase : current ? (s.playing ? 'В эфире' : 'На паузе') : 'Моя волна')
+  show($('#air'), air)
   show($('#title'), station.name)
   $('#lyrics').hidden = !current?.vocal
   showTrackTitle(current?.title ?? '')
   if (current) {
-    const note = s.changing ? wave(current.tune.wave).name : current.personal ? 'По вашим лайкам' : ''
-    show($('#details'), '·  ' + current.bpm + ' BPM' + (note ? '  ·  ' + note : ''))
+    show($('#details'), current.bpm + ' BPM' + (current.personal ? '  ·  По вашим лайкам' : ''))
   } else show($('#details'), station.genre)
   const btn = $('#play')
-  const action = s.playing ? 'Пауза' : 'Включить радио'
+  const action = starting ? 'Приостановить запуск радио' : s.playing ? 'Пауза' : 'Включить радио'
   setIcon(btn, action, s.playing ? Pause : Play, action + ' (Пробел)')
+  setIcon($('#dock-play'), action, s.playing ? Pause : Play)
+  show($('#back-to-player b'), station.name)
+  showError(s.error, starting ? 'Ждём эфир' : current ? air : '')
+  if (!s.error) {
+    const transition = current && s.playing && (target || s.changing)
+    show(dockStatus, transition ? [target, caption].filter(Boolean).join(' · ') : air)
+  }
   btn.classList.toggle('loading', starting)
   $('.hero').classList.toggle('live', s.playing)
   const heart = $<HTMLButtonElement>('#like')
@@ -303,27 +293,9 @@ function render() {
   show($('#time'), clock(s.position))
   show($('#duration'), s.duration ? clock(s.duration) : '–:––')
   $('.timeline div').style.width = (s.duration ? Math.min(100, (100 * s.position) / s.duration) : 0) + '%'
-  const caption = $('#up-next')
-  caption.title = s.playing && current && s.ready && s.pending ? s.pending.title : ''
-  if (starting) {
-    show(caption, s.buffered > 0 ? 'Буферизация · ' + Math.floor(s.buffered) + ' с' : '')
-  } else if (s.playing && current) {
-    const loaded = s.ready && s.pending
-    show(
-      caption,
-      loaded
-        ? 'Далее · ' + s.pending!.title
-        : s.phase === 'lyrics'
-          ? 'Пишем текст песни…'
-          : s.changing
-            ? 'Переключаем волну…'
-            : s.phase === 'queued'
-              ? 'В очереди ACE'
-              : s.phase === 'retry'
-                ? phase
-                : 'Готовим следующий трек…',
-    )
-  } else show(caption, '')
+  show($('#target'), target)
+  show($('#up-next'), caption)
+  $('#up-next').title = caption
   const volume = s.volume
   if (volume > 0) lastVolume = volume
   setIcon(
@@ -344,31 +316,40 @@ function render() {
   animateMusic(desktop && enabled && s.playing && !!current && s.volume > 0 && !document.hidden)
   show($('#seconds'), s.fade + ' с')
   for (const el of document.querySelectorAll<HTMLElement>('button[data-wave]')) {
-    el.setAttribute('aria-pressed', String(s.tune.wave === el.dataset.wave))
+    const selected = s.tune.wave === el.dataset.wave
+    el.setAttribute('aria-pressed', String(selected))
+    if (selected) {
+      const waiting = starting || !!target
+      const badge = el.querySelector<HTMLElement>('.badge')!
+      const state = waiting ? 'waiting' : !current ? 'selected' : s.playing ? 'live' : 'paused'
+      if (badge.dataset.state !== state) {
+        badge.dataset.state = state
+        badge.innerHTML = icon({ waiting: Clock3, selected: Check, live: AudioLines, paused: Pause }[state])
+      }
+    }
   }
   for (const el of document.querySelectorAll<HTMLElement>('[data-mood]')) {
     el.setAttribute('aria-pressed', String(s.tune.mood === el.dataset.mood))
   }
-  $('#error').hidden = !s.error
-  show($('#error'), s.error)
   library()
 }
 
 let busy = 0
 let refreshId = 0
 async function refresh() {
-  if (!desktop || busy) return
+  if (!desktop || busy) return false
   const id = ++refreshId
   try {
     const snapshot = await invoke<Snapshot>('snapshot')
     if (!busy && id === refreshId) {
       s = snapshot
       render()
+      return true
     }
   } catch (e) {
-    show($('#error'), String(e))
-    $('#error').hidden = false
+    showError(String(e))
   }
+  return false
 }
 async function send(action: Record<string, unknown>) {
   if (!desktop) {
@@ -380,21 +361,26 @@ async function send(action: Record<string, unknown>) {
     else if (action.type === 'covers') s.covers = Boolean(action.value)
     else toast('Для воспроизведения откройте приложение ACE Radio')
     render()
-    return
+    return false
   }
   busy++
+  let accepted = false
   try {
     await invoke('control', { action })
+    accepted = true
   } catch (e) {
     toast(String(e))
   } finally {
     busy--
-    await refresh()
   }
+  const updated = await refresh()
+  return accepted && updated
 }
 
 async function like(track: Track) {
-  await send({ type: 'like', id: track.id })
+  const wasLiked = liked(track)
+  const confirmed = await send({ type: 'like', id: track.id })
+  if (!confirmed || liked(track) === wasLiked) return
   toast(
     liked(track)
       ? s.personal
@@ -404,7 +390,11 @@ async function like(track: Track) {
   )
 }
 
-$('#play').onclick = () => send({ type: 'toggle' })
+$('#dock-play').onclick = $('#play').onclick = () => send({ type: 'toggle' })
+$('#back-to-player').onclick = () => {
+  $('#play').focus({ preventScroll: true })
+  $('.hero').scrollIntoView({ block: 'start' })
+}
 $('#skip').onclick = () => {
   if (!s.ready) toast('Переключим, как только трек будет готов')
   send({ type: 'skip' })
@@ -428,8 +418,8 @@ for (const b of document.querySelectorAll<HTMLButtonElement>('button[data-mood]'
 }
 for (const b of document.querySelectorAll<HTMLButtonElement>('button[data-wave]')) {
   b.onclick = async () => {
-    await send({ type: 'tune', tune: { ...s.tune, wave: b.dataset.wave } })
-    if (desktop && !s.playing) await send({ type: 'toggle' })
+    const tuned = await send({ type: 'tune', tune: { ...s.tune, wave: b.dataset.wave } })
+    if (tuned && !s.playing) await send({ type: 'toggle' })
   }
 }
 for (const b of document.querySelectorAll<HTMLButtonElement>('nav button')) {

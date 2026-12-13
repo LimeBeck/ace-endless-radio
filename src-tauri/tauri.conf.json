@@ -23,5 +23,11 @@
       "csp": "default-src 'self'; connect-src ipc: http://ipc.localhost; img-src 'self' asset: data:; style-src 'self' 'unsafe-inline'"
     }
   },
-  "bundle": { "active": false, "icon": ["icons/icon.png"] }
+  "bundle": {
+    "active": true,
+    "targets": ["appimage"],
+    "category": "Music",
+    "shortDescription": "Continuous local radio powered by ACE Music V1 Flash",
+    "icon": ["icons/icon.png"]
+  }
 }

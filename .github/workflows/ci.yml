@@ -1,0 +1,111 @@
+name: Linux CI and releases
+
+on:
+  pull_request:
+  push:
+    branches: [master]
+    tags: ['v*.*.*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Test and package Linux x86-64
+    runs-on: ubuntu-22.04
+    timeout-minutes: 45
+    env:
+      CARGO_INCREMENTAL: '0'
+      CARGO_TERM_COLOR: always
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - name: Check package and release versions
+        shell: bash
+        run: |
+          version=$(jq -r .version package.json)
+          test "$version" = "$(jq -r .version src-tauri/tauri.conf.json)"
+          test "$version" = "$(cargo metadata --format-version 1 --locked --no-deps --manifest-path src-tauri/Cargo.toml | jq -r '.packages[0].version')"
+          if [[ $GITHUB_REF_TYPE == tag ]]; then
+            [[ $GITHUB_REF_NAME =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ && $GITHUB_REF_NAME == "v$version" ]] || {
+              echo "::error::Expected release tag v$version"
+              exit 1
+            }
+          fi
+      - name: Install Linux build and test dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libwebkit2gtk-4.1-dev libgtk-3-dev libasound2-dev librsvg2-dev \
+            patchelf xdg-utils xvfb xauth xdotool dbus-x11
+          rustup default stable
+          rustup component add rustfmt clippy
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry
+            src-tauri/target/*/.fingerprint
+            src-tauri/target/*/build
+            src-tauri/target/*/deps
+          key: linux-x64-rust-${{ hashFiles('src-tauri/Cargo.lock') }}
+      - name: Install locked dependencies
+        run: |
+          npm ci
+          cargo fetch --locked --manifest-path src-tauri/Cargo.toml
+      - name: Check formatting and build the frontend
+        run: |
+          cargo fmt --manifest-path src-tauri/Cargo.toml --all -- --check
+          npm run build
+      - name: Run frontend and Rust tests, including the local queue simulation
+        run: |
+          npm test
+          cargo test --locked --manifest-path src-tauri/Cargo.toml queued_then_running_before_first_event -- --ignored
+          cargo clippy --locked --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
+      - name: Build AppImage
+        run: |
+          npm run appimage
+          mkdir release
+          mv src-tauri/target/release/bundle/appimage/*.AppImage release/ACE-Radio-x86_64.AppImage
+          cd release
+          sha256sum ACE-Radio-x86_64.AppImage > ACE-Radio-x86_64.AppImage.sha256
+      - name: Start the packaged player on a virtual display
+        run: xvfb-run -a -s "-screen 0 1440x960x24" dbus-run-session -- bash scripts/smoke-appimage.sh release/ACE-Radio-x86_64.AppImage
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ACE-Radio-linux-x86_64
+          path: release/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+
+  release:
+    name: Publish GitHub release
+    needs: build
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ACE-Radio-linux-x86_64
+      - name: Verify files and publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha256sum --check ACE-Radio-x86_64.AppImage.sha256
+          gh release create "$GITHUB_REF_NAME" ACE-Radio-x86_64.AppImage ACE-Radio-x86_64.AppImage.sha256 \
+            --repo "$GITHUB_REPOSITORY" --verify-tag --title "ACE Radio $GITHUB_REF_NAME" \
+            --generate-notes --notes "Linux x86-64 · English / Русский
+
+          Install [ACE Music V1 Flash](https://github.com/ACE-Music/ACE-Music-V1-Flash) and its models separately.
+          Download the AppImage, run \`chmod +x ACE-Radio-x86_64.AppImage\`, then open it.
+
+          [Getting started](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/README.md) · [Инструкция на русском](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/README.ru.md)"

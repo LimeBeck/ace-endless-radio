@@ -9,7 +9,7 @@
     "tauri": "tauri",
     "start": "tauri dev",
     "desktop": "tauri build --no-bundle",
-    "test": "cargo test --manifest-path src-tauri/Cargo.toml"
+    "test": "node --experimental-strip-types --test tests/variations.test.mjs && cargo test --manifest-path src-tauri/Cargo.toml"
   },
   "dependencies": {
     "@fontsource-variable/onest": "^5.2.0",

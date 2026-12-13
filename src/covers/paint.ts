@@ -1,7 +1,9 @@
+import type { Mix } from './variations'
+
 // Scene coordinates are in the artwork's own space. All motion is a function
 // of elapsed time, so the large player and its smaller previews stay in sync.
 export type Pen = CanvasRenderingContext2D
-export type Scene = (c: Pen, time: number, beat: number, image: HTMLImageElement) => void
+export type Scene = (c: Pen, time: number, beat: number, image: HTMLImageElement, mix: Mix) => void
 export const tau = 2 * Math.PI
 export const { sin, cos, abs } = Math
 export const fract = (n: number) => n - Math.floor(n)
@@ -56,6 +58,56 @@ export function haze(c: Pen, t: number, x: number, y: number, w: number, h: numb
   }
 }
 
+export function rain(c: Pen, t: number, w: number, h: number, strength: number) {
+  if (!strength) return
+  c.save()
+  c.strokeStyle = '#d1e9ff'
+  for (let depth = 0; depth < 3; depth++) {
+    c.globalAlpha = strength * (0.14 + 0.08 * depth)
+    c.lineWidth = 0.6 + 0.24 * depth
+    c.beginPath()
+    for (let i = depth; i < 380; i += 3) {
+      const u = fract(rand(i) + (0.66 + 0.48 * depth + 0.18 * rand(i + 141)) * t)
+      const x = rand(i + 86) * (w + 105) - u * 105
+      const y = u * (h + 24) - 22
+      const length = 6 + 6 * depth
+      c.moveTo(x, y)
+      c.lineTo(x - 0.28 * length, y + length)
+    }
+    c.stroke()
+  }
+  c.restore()
+}
+
+// A high airliner leaving a tapering contrail, lit from below.
+export function flight(c: Pen, t: number, w: number, strength: number) {
+  if (!strength) return
+  const x = fract(t / 23 + 0.51) * (w + 260) - 30
+  c.save()
+  c.globalAlpha = strength
+  c.translate(x, 143 - x * 0.117)
+  c.rotate(-0.116)
+  const trail = c.createLinearGradient(-210, 0, 0, 0)
+  trail.addColorStop(0, '#fff1d000')
+  trail.addColorStop(1, '#ffe6bcdd')
+  c.fillStyle = trail
+  for (const dy of [-1, 1]) {
+    c.beginPath()
+    c.moveTo(-209, 5 * dy)
+    c.lineTo(-8, dy)
+    c.lineTo(-8, 0)
+    c.lineTo(-209, dy)
+    c.fill()
+  }
+  c.fillStyle = '#483d5c'
+  c.fill(airliner)
+  soft(c, 8, 0, 6, 3, '#fff2ac', wave(t * 4) ** 10)
+  c.restore()
+}
+const airliner = new Path2D(
+  'M12 0 Q11 -1 7 -1 L2 -1 L-4 -6 L-6 -6 L-3 -1 L-8 -1 L-11 -4 L-12 -4 L-10 1 L-3 1 L-7 6 L-5 6 L2 1 L8 1 Z',
+)
+
 // Birds fly in a loose V. The primaries lag the leading edge on each upstroke.
 export function flock(c: Pen, t: number, w: number, y: number, size: number, cranes = false) {
   const u = fract(t / (cranes ? 24 : 16) + 0.37)
@@ -71,7 +123,7 @@ export function flock(c: Pen, t: number, w: number, y: number, size: number, cra
     c.rotate(0.12 * sin(t * 0.7 + i))
     const scale = size * (1 - 0.085 * n)
     c.scale(scale, scale)
-    c.globalAlpha = 0.95
+    c.globalAlpha *= 0.95
     const ink = cranes ? '#303136' : '#281831'
     if (cranes) {
       c.lineWidth = 0.045
@@ -130,7 +182,7 @@ export function leaves(c: Pen, t: number, w: number, h: number, red: boolean) {
     c.rotate(a + sin(t * 1.25))
     c.scale(k, k * cos(a * 1.65))
     c.fillStyle = palette[i % 4]
-    c.globalAlpha = 0.7 + near * 0.3
+    c.globalAlpha *= 0.7 + near * 0.3
     if (red) c.fill(maple)
     else {
       c.beginPath()

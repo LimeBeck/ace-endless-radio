@@ -10,14 +10,17 @@ import {
   oval,
   rand,
   ripples,
+  rain,
   soft,
   wave,
 } from './paint'
 
 // Both panoramas use a 1086 × 362 drawing plane.
-function train(c: Pen, t: number) {
+function train(c: Pen, t: number, strength: number) {
+  if (!strength) return
   const head = 414 + fract(t / 12 + 0.58) * 735
   c.save()
+  c.globalAlpha = strength
   c.beginPath()
   c.rect(488, 253, 452, 42)
   c.clip()
@@ -51,16 +54,16 @@ function train(c: Pen, t: number) {
     if (car === 0) {
       for (let i = 0; i < 18; i++) {
         c.fillStyle = '#ffcf9a'
-        c.globalAlpha = 0.32 * wave(i + 7 * t)
+        c.globalAlpha = strength * 0.32 * wave(i + 7 * t)
         c.fillRect(x - 4 + 4 * sin(i + 4 * t), 292 + i * 1.5, rand(i) * 10, 0.9)
       }
-      c.globalAlpha = 1
+      c.globalAlpha = strength
     }
   }
   c.restore()
 }
 
-export const city: Scene = (c, t, beat) => {
+export const city: Scene = (c, t, beat, _, [commute, dusk, storm]) => {
   // Cloud banks cross the sun. Their shadows and reflections travel together.
   for (let i = 0; i < 3; i++) {
     const x = 440 + fract(0.5 + i * 0.32 + t * 0.026) * 620
@@ -107,23 +110,27 @@ export const city: Scene = (c, t, beat) => {
       )
     }
   }
-  c.globalAlpha = 1
+  c.globalAlpha = dusk
   flock(c, t, 1086, 125, 10)
-  train(c, t)
+  c.globalAlpha = 1
+  train(c, t, commute)
   ripples(c, t, 751, 280, 87, 58, '#ffd694')
   ripples(c, t * 0.85, 792, 296, 266, 37, '#ff8876')
   soft(c, 750, 309, 42, 41, '#ff6b46', 0.1 + 0.2 * beat)
   // Headlights on the return lane.
-  for (let i = 0; i < 11; i++) {
+  for (let i = 0; i < 23; i++) {
+    c.globalAlpha = i < 6 ? 1 : commute
     const x = 930 - fract(t * (0.09 + 0.05 * rand(i)) + rand(i + 47)) * 437
     const y = 274.9 + (x - 758) ** 2 * 0.000103
     soft(c, x, y, 6, 2.4, '#ffd182', 0.86)
     c.fillStyle = '#fff4bf'
     c.fillRect(x, y, 1.8, 0.9)
   }
+  c.globalAlpha = 1
+  rain(c, t, 1086, 362, storm)
 }
 
-export const china: Scene = (c, t, beat) => {
+export const china: Scene = (c, t, beat, _, [cranes, autumn, lanterns]) => {
   haze(c, t * 0.58, 360, 178, 323, 30, '#fdf3db')
   haze(c, t * 0.8 + 3, 274, 228, 365, 26, '#d9ece1')
   ripples(c, t, 562, 296, 54, 65, '#fff2ae')
@@ -166,6 +173,27 @@ export const china: Scene = (c, t, beat) => {
     soft(c, x, y, 20, 21, '#ff8116', a)
     soft(c, x, y, 5, 7, '#fff091', a + 0.12)
   }
+  // Paper lanterns drift away from the temple, receding as they rise.
+  for (let i = 0; lanterns && i < 13; i++) {
+    const u = fract(rand(i + 101) + t * (0.041 + 0.026 * rand(i + 173)))
+    const size = 0.58 + 0.75 * rand(i + 56) - u * 0.33
+    const x = 716 + 192 * rand(i) - 176 * u + 11 * sin(t + i)
+    c.save()
+    c.globalAlpha = lanterns * Math.min(1, u * 7)
+    c.translate(x, 184 - u * 212)
+    c.scale(size, size)
+    c.rotate(0.19 * sin(t * 1.6 + i))
+    soft(c, 0, 0, 18, 21, '#ff942b', 0.72)
+    c.fillStyle = '#d65318'
+    c.beginPath()
+    c.roundRect(-4, -6, 8, 11, 2)
+    c.fill()
+    soft(c, 0, 1, 5, 6, '#ffcf6b', 1)
+    oval(c, 0, 4, 2.1, 1, '#fff2b1')
+    c.restore()
+  }
+  c.globalAlpha = cranes
   flock(c, t, 1086, 142, 18, true)
+  c.globalAlpha = 0.16 + 0.84 * autumn
   leaves(c, t, 1086, 362, true)
 }

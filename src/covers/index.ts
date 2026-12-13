@@ -4,9 +4,24 @@ import { morning, jazz } from './rooms'
 import { forest, sea } from './nature'
 import { space } from './travel'
 import { road } from './road'
+import { citypop, doomer } from './streets'
+import { variations } from './variations'
 import { musicPulse } from '../visualizer'
 
-const scenes: Record<string, Scene> = { city, china, morning, jazz, forest, sea, road, space }
+const scenes: Record<string, Scene> = {
+  city,
+  china,
+  citypop,
+  doomer,
+  morning,
+  jazz,
+  forest,
+  sea,
+  road,
+  space,
+}
+// The player, station card and library entries share a single mix per station.
+const mixes = Object.fromEntries(Object.keys(scenes).map((id) => [id, variations()]))
 const player = document.querySelector<HTMLCanvasElement>('.hero .scene')!
 const active = new Set<HTMLCanvasElement>()
 const tracked = new Set<HTMLCanvasElement>()
@@ -74,7 +89,7 @@ function paint(canvas: HTMLCanvasElement, beat: number) {
   c.clearRect(0, 0, width, height)
   c.save()
   c.scale(width / w, height / h)
-  scene(c, time, beat, image)
+  scene(c, time, beat, image, mixes[id](time))
   c.restore()
 }
 

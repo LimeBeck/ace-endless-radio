@@ -45,7 +45,31 @@ function nightSky(image: HTMLImageElement) {
   return sky
 }
 
-export const space: Scene = (c, t, beat, image) => {
+function satellite(c: Pen, t: number, strength: number) {
+  c.save()
+  c.globalAlpha = strength
+  const u = fract(t / 22 + 0.2)
+  c.translate(819 - u * 880, 132 - 92 * sin(Math.PI * u))
+  c.rotate(0.32 * cos(t * 0.32) - 0.18)
+  const scale = 0.58 + 0.48 * sin(Math.PI * u)
+  c.scale(scale, scale)
+  c.fillStyle = '#edf8fd'
+  c.fillRect(-15, -1, 30, 2)
+  for (const x of [-32, 10]) {
+    c.fillStyle = '#72bcdf'
+    c.fillRect(x, -5, 22, 10)
+    c.fillStyle = '#223565'
+    for (let i = 0; i < 5; i++) c.fillRect(x + 1 + 4.15 * i, -4, 3.6, 8)
+  }
+  c.fillStyle = '#e5b373'
+  c.fillRect(-6, -7, 12, 14)
+  c.fillStyle = '#775077'
+  c.fillRect(-6, 1, 12, 6)
+  soft(c, 4, -6, 9, 9, '#ddfaff', wave(t * 4) ** 6)
+  c.restore()
+}
+
+export const space: Scene = (c, t, beat, image, [orbit, shower, aurora]) => {
   // Restore the strip of night sky behind the pilot, then draw the suited
   // silhouette relative to the cliff. Its contact shadow shrinks as it rises.
   c.drawImage(nightSky(image), 600, 154)
@@ -62,13 +86,21 @@ export const space: Scene = (c, t, beat, image) => {
     c.fillRect(x - 0.38, y - 2, 0.76, 4)
   }
   c.globalAlpha = 1
-  for (let i = 0; i < 3; i++) {
+  if (orbit) satellite(c, t, orbit)
+  for (let i = 0; shower && i < 5; i++) {
     const age = fract(t / 6.3 + i * 0.325 + 0.06) * 5
-    if (age < 1) meteor(c, 793 - 327 * age - 94 * i, 8 + 157 * age + 24 * i, 115, sin(age * Math.PI))
+    if (age < 1) meteor(c, 793 - 327 * age - 69 * i, 8 + 157 * age + 15 * i, 115, shower * sin(age * Math.PI))
+  }
+  for (let i = 0; aurora && i < 96; i++) {
+    const x = 329 + i * 5
+    const y = 89 + 15 * sin(x * 0.032 + t) + 33 * cos(x * 0.018 - t * 0.54)
+    const alpha = 0.26 * aurora * sin((i * Math.PI) / 96) * (0.6 + 0.4 * wave(i * 6.8 + t))
+    soft(c, x, y - 32, 13, 65, '#69ffdc', alpha)
+    soft(c, x, y, 11, 21, '#ae88ff', alpha)
   }
   const u = wave(t * 0.82 - 0.53)
-  const rise = 6 + 38 * u
-  const drift = 24 * sin(t * 0.69)
+  const rise = 6 + (38 - 17 * aurora) * u
+  const drift = (14 + 10 * orbit) * sin(t * 0.69)
   soft(c, 639 + drift, 245, 22 + rise * 0.2, 4, '#091434', 0.91 - u * 0.55)
   const x = 636 + drift
   const y = 208 - rise

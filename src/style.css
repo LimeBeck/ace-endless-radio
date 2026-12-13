@@ -217,6 +217,12 @@ main {
 .hero:has([data-art='morning']) :is(.cover, .scene) {
   object-position: 65% 66%;
 }
+.hero:has([data-art='citypop']) :is(.cover, .scene) {
+  object-position: 79% 74%;
+}
+.hero:has([data-art='doomer']) :is(.cover, .scene) {
+  object-position: 72% 60%;
+}
 .hero:has([data-art='sea']) :is(.cover, .scene) {
   object-position: 65% 68%;
 }
@@ -229,6 +235,12 @@ main {
   opacity: 0;
   background: radial-gradient(ellipse 34% 68% at 70% 50%, #fff3c9, var(--light) 35%, transparent 80%);
   mix-blend-mode: screen;
+}
+[data-art='citypop'] ~ #glow {
+  --light: #ff917e;
+}
+[data-art='doomer'] ~ #glow {
+  --light: #ffbf67;
 }
 [data-art='space'] ~ #glow,
 [data-art='sea'] ~ #glow {
@@ -543,6 +555,10 @@ h2 {
   position: absolute;
   transition: transform 0.35s;
 }
+#waves [data-wave='citypop'] :is(img, .scene) {
+  object-position: 87% center;
+}
+#waves [data-wave='doomer'] :is(img, .scene),
 #waves [data-wave='city'] :is(img, .scene),
 #waves [data-wave='china'] :is(img, .scene) {
   object-position: 80% center;

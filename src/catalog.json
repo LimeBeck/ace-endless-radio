@@ -17,6 +17,22 @@
       "titles": ["Нефритовые горы", "Журавли над Янцзы", "Тень бамбука", "Утро в павильоне", "Шёлковые струны", "Сады Чанъаня", "Луна над рекой", "Лепестки сливы"]
     },
     {
+      "id": "citypop", "name": "Токио 80-х", "genre": "Japanese City Pop",
+      "languages": ["Japanese", "English"],
+      "sound": "1980s Japanese city pop, sparkling Tokyo summer evening, smooth jazz fusion and disco funk, lush major seventh and ninth chords, melodic electric bass, crisp live drums and polished warm analog studio production",
+      "bpm": 112, "instruments": ["Rhodes electric piano", "clean chorus funk guitar", "bright brass section", "DX7 electric piano", "lyrical alto saxophone"],
+      "rhythms": ["syncopated slap bass groove", "breezy yacht rock shuffle", "four-on-the-floor disco beat", "tight sixteenth-note funk groove"],
+      "titles": ["Токийский залив", "Последняя электричка", "Сторона Б", "Огни Гиндзы", "Август в Сибуе", "Вечерний рейс", "Кассета на двоих", "Паруса Йокогамы"]
+    },
+    {
+      "id": "doomer", "name": "Russian Doomer", "genre": "Постпанк · Coldwave",
+      "languages": ["Russian"],
+      "sound": "Russian doomer music, melancholic Russian post-punk and coldwave, wintry apartment blocks at dusk, a prominent melodic minor-key bass guitar riff, sparse chorus-drenched clean guitars, vintage drum machine and distant tape reverb",
+      "bpm": 136, "instruments": ["picked electric bass", "icy chorus guitar", "detuned analog synth", "echoing guitar arpeggios"],
+      "rhythms": ["driving eighth-note bass ostinato", "sparse half-time drum machine", "pulsing coldwave kick and snare", "steady post-punk beat with closed hi-hats"],
+      "titles": ["Окна напротив", "Конечная", "Пустой двор", "Радиоточка", "Девятый этаж", "После смены", "Первый снег", "Последний троллейбус"]
+    },
+    {
       "id": "morning", "name": "Тихое утро", "genre": "Lo-fi · Chillhop",
       "languages": ["English", "Japanese", "Korean"],
       "sound": "Lo-fi hip hop, mellow chillhop beats, morning sunlight, warm tape saturation and jazz chords",

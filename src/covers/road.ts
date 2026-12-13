@@ -1,4 +1,4 @@
-import { type Scene, type Pen, sin, cos, wave, rand, fract, soft, oval, haze } from './paint'
+import { type Scene, type Pen, sin, cos, wave, rand, fract, soft, oval, haze, flight } from './paint'
 
 // The distant highway dips into the valley. Project the flat road from the
 // point where it levels out, just below the far stretch painted in the sky.
@@ -137,7 +137,7 @@ const body = new Path2D(
   'M474 233 L476 221 Q478 217 491 215 L483 214 L483 207 L492 207 L503 190 Q518 179 575 184 Q603 184 612 191 L632 210 Q650 212 652 221 L657 242 L646 264 L514 266 L503 243 Q492 217 494 264 L484 260 Z',
 )
 
-function coupe(c: Pen, image: HTMLImageElement, t: number, beat: number) {
+function coupe(c: Pen, image: HTMLImageElement, t: number, beat: number, wind: number) {
   c.fillStyle = '#1f1321b0'
   c.beginPath()
   c.moveTo(620, 289)
@@ -173,14 +173,35 @@ function coupe(c: Pen, image: HTMLImageElement, t: number, beat: number) {
     const u = fract(rand(i) + t * (0.76 + rand(i + 124) * 0.45))
     const x = (i % 3 ? 634 : 509) + (rand(i + 106) - 0.27) * u * 159
     const y = 284 + u * (21 + 48 * rand(i + 183)) - sin(u * Math.PI) * (9 + 23 * rand(i + 29))
-    soft(c, x, y, 7 + 52 * u, 4 + u * 34, '#ffb36e', (i % 3 ? 0.56 : 0.17) * sin(Math.PI * u) * (1 - u))
+    const density = (i % 3 ? 0.56 : 0.17) * (0.42 + wind)
+    soft(c, x, y, 7 + 52 * u, 4 + u * 34, '#ffb36e', density * sin(Math.PI * u) * (1 - u))
   }
 }
 
-export const road: Scene = (c, t, beat, image) => {
+export const road: Scene = (c, t, beat, image, [plane, wind, sunset]) => {
   const travel = t * 1.24
   haze(c, 0.85 * t, 311, 121, 451, 10, '#ffc063')
+  c.save()
+  c.translate(0, -44)
+  flight(c, t, 764, plane)
+  c.restore()
   drive(c, travel)
   shoulders(c, travel)
-  coupe(c, image, t, beat)
+  if (wind) {
+    // Blown sand moves across the far lane, behind the car.
+    c.globalAlpha = wind
+    haze(c, 5 * t, 231, 222, 492, 36, '#ffce8e')
+    c.globalAlpha = 1
+  }
+  coupe(c, image, t, beat, wind)
+  if (sunset) {
+    const flare = sunset * (0.45 + 0.32 * wave(t * 1.7) + 0.21 * beat)
+    soft(c, 541, 103, 141, 95, '#ffb460', 0.64 * flare)
+    soft(c, 541, 103, 189, 4, '#ffe4af', flare)
+    for (let i = 0; i < 5; i++) {
+      const d = i * 47 + 84 + 9 * sin(t * 1.35)
+      const radius = 7 + 28 * rand(i + 317)
+      soft(c, 541 - d, 103 + d * 0.61, radius, radius, i % 2 ? '#ffe09e' : '#ff9160', 0.54 * flare)
+    }
+  }
 }

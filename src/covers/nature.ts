@@ -11,12 +11,17 @@ import {
   rand,
   soft,
   ripples,
+  rain,
 } from './paint'
 
-export const forest: Scene = (c, t, beat) => {
+export const forest: Scene = (c, t, beat, _, [sun, shower, fireflies]) => {
+  c.fillStyle = `rgba(12, 25, 58, ${0.27 * fireflies + 0.16 * shower})`
+  c.fillRect(0, 0, 764, 337)
+  c.globalAlpha = 0.4 + 0.6 * shower
   haze(c, t * 0.6, 160, 97, 436, 24, '#f3f4cf')
   haze(c, t * 0.85, 280, 158, 360, 32, '#ebf9e9')
   haze(c, t * 0.7, 351, 204, 242, 20, '#d7efdf')
+  c.globalAlpha = 1
   // Light through gaps in the canopy.
   c.save()
   c.translate(686, 16)
@@ -28,7 +33,7 @@ export const forest: Scene = (c, t, beat) => {
   for (let i = 0; i < 8; i++) {
     const x = -37 + rand(i + 32) * 57
     const w = rand(i + 113) * 9 + 3
-    c.globalAlpha = 0.13 + 0.15 * wave(i + t * 1.36) + beat * 0.07
+    c.globalAlpha = (0.15 + 0.18 * wave(i + t * 1.36) + beat * 0.07) * sun
     c.beginPath()
     c.moveTo(x, 0)
     c.lineTo(x + w, 0)
@@ -44,23 +49,33 @@ export const forest: Scene = (c, t, beat) => {
     const y = 244 + 37 * u
     soft(c, x, y, 6, 1.3, '#fffee4', wave(i + t * 3.7) * 0.84)
   }
+  c.globalAlpha = sun
   flock(c, t * 0.86, 764, 98, 10)
+  c.globalAlpha = 0.18 + 0.82 * sun
   leaves(c, t, 764, 337, false)
-  for (let i = 0; i < 19; i++) {
+  c.globalAlpha = 1
+  rain(c, t, 764, 337, shower)
+  for (let i = 0; fireflies && i < 55; i++) {
     const x = 218 + rand(i + 40) * 499 + 13 * sin(t + i)
-    const y = 235 + rand(i * 3) * 94 + 12 * cos(0.95 * t + 5 * i)
-    const a = wave(t * (1.6 + rand(i)) + i * 3) ** 2
-    soft(c, x, y, 7, 7, '#ffe266', a * 0.44)
+    const y = 152 + rand(i * 3) * 173 + 12 * cos(0.95 * t + 5 * i)
+    const a = fireflies * wave(t * (1.6 + rand(i)) + i * 3) ** 2
+    soft(c, x, y, 10, 10, '#ffe266', a * 0.64)
     soft(c, x, y, 2.6, 2.6, '#ffffad', a)
   }
 }
 
-function boat(c: Pen, t: number) {
-  const x = 472 + fract(t / 34 + 0.6) * 340
+export function sailboat(c: Pen, t: number, x: number, y: number, alpha: number) {
+  if (!alpha) return
   c.save()
-  c.translate(x, 189 + sin(t * 2.6) * 0.62)
+  c.globalAlpha = alpha
+  c.translate(x, y + sin(t * 2.6) * 0.62)
+  for (let i = 0; i < 12; i++) {
+    const u = fract(t * 0.45 + i / 12)
+    c.fillStyle = '#fff8dc80'
+    c.fillRect(-8 - u * 32, 2 + sin(t * 3 + i) * u * 2, 4 * (1 - u), 0.75)
+    c.fillRect(-6 + 3 * cos(t * 4 + i), 4 + i, 12 * (1 - i / 12), 0.52)
+  }
   c.rotate(0.08 * sin(t * 1.9))
-  c.globalAlpha = Math.min(1, (x - 472) / 25)
   c.fillStyle = '#562847'
   c.beginPath()
   c.moveTo(-13, 0)
@@ -119,12 +134,15 @@ function foam(c: Pen, t: number, front: boolean) {
   c.globalAlpha = 1
 }
 
-export const sea: Scene = (c, t, beat) => {
+export const sea: Scene = (c, t, beat, _, [sails, gulls, squall]) => {
+  c.fillStyle = `rgba(11, 49, 84, ${0.18 * squall})`
+  c.fillRect(0, 0, 764, 337)
   haze(c, t * 0.6, 340, 123, 403, 10, '#ffe4af')
   ripples(c, t, 506, 190, 68, 19, '#fff7ab')
   ripples(c, t, 503, 244, 76, 32, '#ffebad')
   soft(c, 505, 195, 37, 13, '#ffeb7f', 0.4 + 0.3 * beat)
-  boat(c, t)
+  const x = 472 + fract(t / 34 + 0.6) * 344
+  sailboat(c, t, x, 189, sails * Math.min(1, (x - 472) / 25))
   foam(c, t, false)
   foam(c, t, true)
   // Windblown spindrift follows a ballistic arc above each breaking crest.
@@ -134,7 +152,7 @@ export const sea: Scene = (c, t, beat) => {
     [623, 213],
     [712, 218],
   ]) {
-    const swell = wave(t * 2.2 + cx)
+    const swell = wave(t * 2.2 + cx) * (0.52 + 0.76 * squall)
     soft(c, cx, cy, 27, 7 + 6 * swell, '#fffae0', 0.28 + 0.27 * swell)
     for (let i = 0; i < 44; i++) {
       const u = fract(t * 1.52 + rand(i + 55))
@@ -146,5 +164,8 @@ export const sea: Scene = (c, t, beat) => {
     }
     c.globalAlpha = 1
   }
+  c.globalAlpha = gulls
   flock(c, t * 0.94, 764, 103, 13)
+  c.globalAlpha = 1
+  rain(c, t, 764, 337, squall * 0.85)
 }

@@ -186,7 +186,7 @@ impl Radio {
 
     fn tune(&mut self, tune: Tune, replay: Option<Track>) -> Result<(), String> {
         if !tune.valid() {
-            return Err("Неизвестная волна или настроение".into());
+            return Err("@invalidTune".into());
         }
         if self.paused() {
             self.clear_outgoing();
@@ -363,9 +363,7 @@ pub fn audio_thread(state: Shared) {
                 }
                 Err(e) => {
                     let mut r = state.lock().unwrap();
-                    r.audio_error = format!(
-                        "Не удалось открыть аудиовыход. Проверьте устройство и нажмите Play. ({e})"
-                    );
+                    r.audio_error = format!("@audioDevice ({e})");
                     r.playback = Playback::Paused;
                 }
             }

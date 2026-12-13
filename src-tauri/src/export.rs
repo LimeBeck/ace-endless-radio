@@ -1,4 +1,4 @@
-use crate::{ace, player::Shared};
+use crate::{ace, player::Shared, Language};
 use gtk::{prelude::*, FileChooserAction, FileChooserDialog, FileFilter, ResponseType};
 use std::{
     io::{self, Read},
@@ -58,7 +58,7 @@ impl Destination {
         if bytes == 0 || length.is_some_and(|n| n != bytes) {
             return Err(io::Error::new(
                 io::ErrorKind::UnexpectedEof,
-                "ACE прислал неполную запись",
+                "@incompleteAudio",
             ));
         }
         tmp.as_file().sync_all()?;
@@ -81,7 +81,11 @@ fn selected_format(dialog: &FileChooserDialog) -> &'static str {
 
 // Keep all filesystem choices in the native dialog. The webview supplies only
 // a track ID and never gains permission to write arbitrary paths.
-async fn choose_file(window: WebviewWindow, name: String) -> Result<Option<Destination>, String> {
+async fn choose_file(
+    window: WebviewWindow,
+    name: String,
+    language: Language,
+) -> Result<Option<Destination>, String> {
     let (sender, mut receiver) = async_runtime::channel(1);
     let parent = window.clone();
     window
@@ -89,14 +93,15 @@ async fn choose_file(window: WebviewWindow, name: String) -> Result<Option<Desti
             let Ok(parent) = parent.gtk_window() else {
                 return;
             };
+            let (title, cancel, save) = match language {
+                Language::En => ("Save track", "Cancel", "Save"),
+                Language::Ru => ("Сохранить трек", "Отмена", "Сохранить"),
+            };
             let dialog = FileChooserDialog::with_buttons(
-                Some("Сохранить трек"),
+                Some(title),
                 Some(&parent),
                 FileChooserAction::Save,
-                &[
-                    ("Отмена", ResponseType::Cancel),
-                    ("Сохранить", ResponseType::Accept),
-                ],
+                &[(cancel, ResponseType::Cancel), (save, ResponseType::Accept)],
             );
             dialog.set_modal(true);
             dialog.set_do_overwrite_confirmation(true);
@@ -139,10 +144,7 @@ async fn choose_file(window: WebviewWindow, name: String) -> Result<Option<Desti
             });
         })
         .map_err(|e| e.to_string())?;
-    receiver
-        .recv()
-        .await
-        .ok_or_else(|| "Не удалось открыть окно сохранения".into())
+    receiver.recv().await.ok_or_else(|| "@openSave".into())
 }
 
 #[tauri::command]
@@ -150,6 +152,7 @@ pub async fn save_track(
     window: WebviewWindow,
     state: State<'_, Shared>,
     id: String,
+    language: Language,
     progress: Channel<String>,
 ) -> Result<Option<String>, String> {
     let name = {
@@ -158,14 +161,14 @@ pub async fn save_track(
             .profile
             .find(&id)
             .filter(|_| ace::session_id(&id))
-            .ok_or("Трек не найден")?;
-        let name = suggested_name(&track.title);
+            .ok_or("@trackMissing")?;
+        let name = suggested_name(track.display_title(language));
         if !radio.saving.insert(id.clone()) {
-            return Err("Этот трек уже сохраняется".into());
+            return Err("@alreadySaving".into());
         }
         name
     };
-    let result = save(window, name, id.clone(), progress).await;
+    let result = save(window, name, id.clone(), language, progress).await;
     state.lock().unwrap().saving.remove(&id);
     result
 }
@@ -174,9 +177,10 @@ async fn save(
     window: WebviewWindow,
     name: String,
     id: String,
+    language: Language,
     progress: Channel<String>,
 ) -> Result<Option<String>, String> {
-    let Some(dest) = choose_file(window, name).await? else {
+    let Some(dest) = choose_file(window, name, language).await? else {
         return Ok(None);
     };
     async_runtime::spawn_blocking(move || {
@@ -186,13 +190,13 @@ async fn save(
         let length = body.content_length();
         let reader = body.with_config().limit(256 * 1024 * 1024).reader();
         dest.write(reader, length).map_err(|e| match e.kind() {
-            io::ErrorKind::AlreadyExists => "Файл уже существует. Выберите другое имя.".into(),
-            _ => format!("Не удалось сохранить трек. {e}"),
+            io::ErrorKind::AlreadyExists => "@fileExists".into(),
+            _ => format!("@saveError. {e}"),
         })?;
         Ok(Some(dest.path.to_string_lossy().into_owned()))
     })
     .await
-    .map_err(|_| "Не удалось сохранить трек")?
+    .map_err(|_| "@saveError")?
 }
 
 #[cfg(test)]

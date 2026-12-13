@@ -7,7 +7,7 @@ mod meter;
 mod music;
 mod player;
 
-use music::{Profile, Tune, Vocals};
+use music::{Profile, Track, Tune, Vocals};
 use player::Shared;
 use serde::Deserialize;
 use serde_json::{json, Value};
@@ -18,6 +18,13 @@ use std::{
     time::Duration,
 };
 use tauri::{Manager, State};
+
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum Language {
+    En,
+    Ru,
+}
 
 #[derive(Deserialize)]
 #[serde(tag = "type", rename_all = "camelCase")]
@@ -63,7 +70,7 @@ fn control(state: State<'_, Shared>, action: Action) -> Result<(), String> {
         Action::Tune { tune, start } => r.select(tune, start)?,
         Action::Skip => r.skip(),
         Action::Replay { id } => {
-            let track = r.profile.find(&id).ok_or("Нет такой записи")?.clone();
+            let track = r.profile.find(&id).ok_or("@missingRecording")?.clone();
             r.replay_track(track)?;
         }
         Action::Like { id } => r.profile.like(&id)?,
@@ -96,13 +103,20 @@ fn levels(state: State<'_, Shared>) -> meter::Levels {
 }
 
 #[tauri::command]
-fn snapshot(state: State<'_, Shared>) -> Value {
+fn snapshot(state: State<'_, Shared>, language: Language) -> Value {
     let r = state.lock().unwrap();
     let p = &r.profile;
     let current = r.current.as_ref();
     let next = r.next.as_ref();
+    // Display metadata is independent of the original session in the ACE library.
+    let view = |track: &Track| {
+        json!({
+            "id":track.id, "title":track.display_title(language), "tune":track.tune,
+            "bpm":track.bpm, "personal":track.personal, "vocal":track.vocal
+        })
+    };
     let message = if r.storage_error {
-        "Не удалось записать профиль на диск"
+        "@writeProfile"
     } else if !r.audio_error.is_empty() {
         &r.audio_error
     } else {
@@ -112,11 +126,12 @@ fn snapshot(state: State<'_, Shared>) -> Value {
         "playing":r.playing(),"paused":r.paused(),"online":r.online,"phase":r.phase,"error":message,
         "volume":p.volume,"fade":p.fade,"personal":p.personal,"tune":p.tune,
         "animations": p.animations, "covers": p.covers, "vocals":p.vocals,
-        "likes":p.likes,"history":p.history,
-        "current":current.map(|c|&c.track),
+        "likes":p.likes.iter().map(view).collect::<Vec<_>>(),
+        "history":p.history.iter().map(view).collect::<Vec<_>>(),
+        "current":current.map(|c|view(&c.track)),
         "position":current.map_or(0.,|c|c.position()),
         "duration":current.and_then(|c|c.duration()),
-        "pending":next.map(|c| &c.track).or(r.replay.as_ref()),
+        "pending":next.map(|c| &c.track).or(r.replay.as_ref()).map(view),
         "buffered":next.map_or(0.,|c|c.buffered()),
         "ready":next.is_some_and(|c|c.ready()),
         "changing":r.change

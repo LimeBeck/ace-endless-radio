@@ -1,3 +1,4 @@
+import { t } from './i18n'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 
 export function initFullscreen(desktop: boolean, dialog: HTMLDialogElement, report: (s: string) => void) {
@@ -24,7 +25,7 @@ export function initFullscreen(desktop: boolean, dialog: HTMLDialogElement, repo
     active = full
     document.body.classList.toggle('immersive', active)
     setHidden(false)
-    const label = full ? 'Выйти из полноэкранного режима' : 'На весь экран'
+    const label = full ? t('exitFullscreen') : t('fullscreen')
     toggle.setAttribute('aria-label', label)
     toggle.title = label + (full ? ' (Esc)' : ' (F11)')
     if (full) player.focus({ preventScroll: true })
@@ -44,7 +45,7 @@ export function initFullscreen(desktop: boolean, dialog: HTMLDialogElement, repo
       } else if (document.fullscreenElement) await document.exitFullscreen()
       else await document.documentElement.requestFullscreen()
     } catch (error) {
-      report('Не удалось переключить полноэкранный режим. ' + String(error))
+      report(t('fullscreenError') + String(error))
     } finally {
       switching = false
     }

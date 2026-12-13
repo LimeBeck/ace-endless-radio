@@ -33,7 +33,7 @@ pub async fn song_lyrics(id: String, state: tauri::State<'_, Shared>) -> Result<
             .find(&id)
             .is_some_and(|t| t.vocal.is_some())
     {
-        return Err("Нет текста для этой записи".into());
+        return Err("@noLyrics".into());
     }
     tauri::async_runtime::spawn_blocking(move || {
         let song = Ace::new().get(&format!("/sessions/{id}"))?;
@@ -41,22 +41,22 @@ pub async fn song_lyrics(id: String, state: tauri::State<'_, Shared>) -> Result<
             .as_str()
             .filter(|s| !s.is_empty())
             .map(str::to_owned)
-            .ok_or_else(|| "В ACE нет текста этой песни".into())
+            .ok_or_else(|| "@lyricsMissing".into())
     })
     .await
-    .map_err(|_| "Не удалось открыть текст")?
+    .map_err(|_| "@lyricsError")?
 }
 
 // Playback can use the available preview of a stopped song. An export must
 // wait for the complete listening master of the originally selected session.
 fn export_ready(song: &Value, id: &str) -> Result<bool> {
     if song["id"] != id {
-        return Err("ACE вернул другую запись. Файл не сохранён.".into());
+        return Err("@differentRecording".into());
     }
     match song["status"].as_str() {
         Some("complete") => Ok(true),
         Some("running" | "queued" | "created") => Ok(false),
-        _ => Err("ACE не завершил трек. Файл не сохранён.".into()),
+        _ => Err("@unfinishedTrack".into()),
     }
 }
 
@@ -64,7 +64,7 @@ pub fn export_audio(id: &str, format: &str, report: impl Fn(&str)) -> Result<ure
     let mut ace = Ace::new();
     let start = Instant::now();
     if ace.info().is_err() {
-        report("Запускаем ACE Music для сохранения трека…");
+        report("@startExport");
         launch()?;
         loop {
             thread::sleep(Duration::from_secs(1));
@@ -73,7 +73,7 @@ pub fn export_audio(id: &str, format: &str, report: impl Fn(&str)) -> Result<ure
                 break;
             }
             if start.elapsed() > Duration::from_secs(60) {
-                return Err("Нет связи с ACE Music. Проверьте сервис и повторите попытку.".into());
+                return Err("@exportConnection".into());
             }
         }
     }
@@ -82,7 +82,7 @@ pub fn export_audio(id: &str, format: &str, report: impl Fn(&str)) -> Result<ure
     loop {
         let song = ace.get(&session).map_err(|e| {
             if e.contains("HTTP 404") {
-                "Запись не найдена в библиотеке ACE Music".to_owned()
+                "@recordingMissing".to_owned()
             } else {
                 e
             }
@@ -91,27 +91,27 @@ pub fn export_audio(id: &str, format: &str, report: impl Fn(&str)) -> Result<ure
             break;
         }
         if start.elapsed() >= DEADLINE {
-            return Err("ACE слишком долго готовит трек. Попробуйте сохранить его позже.".into());
+            return Err("@exportTimeout".into());
         }
         if !waiting {
-            report("ACE дописывает трек. Сохраним его целиком, когда он будет готов.");
+            report("@waitExport");
             waiting = true;
         }
         thread::sleep(Duration::from_secs(1));
     }
-    report("Сохраняем трек…");
+    report("@savingTrack");
     let request = ace
         .http
         .get(format!("{}{session}/{format}", ace.base))
         .config()
         .timeout_global(Some(DEADLINE))
         .build();
-    let body = Ace::check_response("Экспорт трека", request.call())?;
+    let body = Ace::check_response("@exportTrack", request.call())?;
     if !body
         .mime_type()
         .is_some_and(|mime| mime.starts_with("audio/"))
     {
-        return Err("ACE не прислал аудиофайл".into());
+        return Err("@noFile".into());
     }
     Ok(body)
 }
@@ -136,7 +136,7 @@ fn launch() -> Result<()> {
         .stdout(Stdio::null())
         .stderr(Stdio::null())
         .spawn()
-        .map_err(|e| format!("Откройте ACE Music и повторите попытку. {e}"))?;
+        .map_err(|e| format!("@openAce {e}"))?;
     thread::spawn(move || {
         let _ = child.wait();
     });
@@ -171,9 +171,7 @@ impl Ace {
                 .limit(65536)
                 .read_json::<Value>()
                 .unwrap_or_default();
-            let detail = problem["error"]
-                .as_str()
-                .unwrap_or("Ошибка сервиса ACE Music");
+            let detail = problem["error"].as_str().unwrap_or("@serviceError");
             return Err(format!(
                 "ACE Music • {path} • HTTP {} • {detail}",
                 status.as_u16()
@@ -201,7 +199,7 @@ impl Ace {
 
     fn info(&self) -> Result<Value> {
         if self.get("/identity")?["service"] != "acemusic" {
-            return Err("На порту ACE отвечает другое приложение".into());
+            return Err("@portConflict".into());
         }
         self.get("/info")
     }
@@ -222,7 +220,7 @@ impl Ace {
             "/library",
             json!({"action":"create_workspace","name":WORKSPACE}),
         )?;
-        lookup(&lib).ok_or("Не удалось создать раздел ACE Radio".into())
+        lookup(&lib).ok_or("@workspaceError".into())
     }
 
     fn request(track: &Track, workspace: &str, caption: &str, lyrics: &str) -> Value {
@@ -243,7 +241,7 @@ impl Ace {
         let id = song["id"]
             .as_str()
             .filter(|id| session_id(id))
-            .ok_or("ACE не вернул ID трека")?;
+            .ok_or("@noId")?;
         track.id = id.into();
         let title = if self
             .post(
@@ -279,9 +277,9 @@ impl Ace {
             .with_config()
             .limit(size as u64 + 1)
             .read_to_vec()
-            .map_err(|e| format!("Ошибка загрузки звука • {e}"))?;
+            .map_err(|e| format!("@loadAudio • {e}"))?;
         if bytes.len() != size {
-            return Err("Неполный блок звука ACE".into());
+            return Err("@incompleteBlock".into());
         }
         Ok(bytes
             .as_chunks::<4>()
@@ -321,12 +319,12 @@ impl Ace {
                         started = Instant::now();
                         continue;
                     }
-                    Some("failed") => return Err("ACE не удалось создать трек".into()),
+                    Some("failed") => return Err("@generationError".into()),
                     _ => {}
                 }
             }
             if started.elapsed() > DEADLINE {
-                return Err("ACE слишком долго готовит трек".into());
+                return Err("@generationTimeout".into());
             }
             let page = match self.get(&format!("{path}/events?since={seq}")) {
                 // The status can switch to running just before the file appears.
@@ -341,11 +339,11 @@ impl Ace {
                 }
                 result => result?,
             };
-            let events = page["events"].as_array().ok_or("Некорректный ответ ACE")?;
+            let events = page["events"].as_array().ok_or("@invalidResponse")?;
             for e in events {
                 seq = e["seq"].as_u64().unwrap_or(seq);
                 if e["event"] == "error" {
-                    return Err(e["message"].as_str().unwrap_or("Ошибка ACE").to_string());
+                    return Err(e["message"].as_str().unwrap_or("@aceError").to_string());
                 }
                 if e["event"] == "metadata" {
                     if let Some(seconds) = e["metadata"]["duration"].as_f64() {
@@ -355,16 +353,16 @@ impl Ace {
                     }
                 }
                 if e["event"] == "audio" {
-                    available = e["end"].as_u64().ok_or("В ответе ACE нет длины звука")? as usize;
+                    available = e["end"].as_u64().ok_or("@noLength")? as usize;
                     if available > 600 * RATE {
-                        return Err("Слишком длинная запись ACE".into());
+                        return Err("@tooLong".into());
                     }
                 }
             }
             let status = page["status"].as_str().unwrap_or_default();
             let done = matches!(status, "complete" | "stopped" | "paused");
             if status == "failed" {
-                return Err("ACE не удалось создать трек".into());
+                return Err("@generationError".into());
             }
             {
                 let mut r = state.lock().unwrap();
@@ -395,7 +393,7 @@ impl Ace {
             }
             if done {
                 if fetched == 0 {
-                    return Err("ACE не прислал звук".into());
+                    return Err("@noAudio".into());
                 }
                 return Ok(());
             }
@@ -478,7 +476,7 @@ fn produce(ace: &Ace, state: &Shared, mut track: Track, replay: bool, epoch: u64
                 }
                 Err(e) if settings.mode == VocalMode::Sometimes => {
                     track.vocal = None;
-                    r.error = format!("{e} Продолжаем без вокала.");
+                    r.error = format!("{e} @withoutVocals");
                 }
                 Err(e) => return Err(e),
             }
@@ -510,7 +508,7 @@ fn produce(ace: &Ace, state: &Shared, mut track: Track, replay: bool, epoch: u64
         r.dirty = true;
     }
     if !session_id(&track.id) {
-        return Err("Некорректный ID трека".into());
+        return Err("@invalidId".into());
     }
     let id = track.id.clone();
     {
@@ -592,7 +590,7 @@ pub fn run(state: Shared) {
                         err = e
                     }
                 } else if last_start.unwrap().elapsed().as_secs() > 30 {
-                    err = "Нет связи с ACE Music. Проверьте сервис, радио повторит попытку.".into();
+                    err = "@retryConnection".into();
                 }
                 let mut r = state.lock().unwrap();
                 r.phase = "starting";
@@ -608,7 +606,7 @@ pub fn run(state: Shared) {
                 let mut r = state.lock().unwrap();
                 r.phase = "warming";
                 if i["readiness"] == "failed" {
-                    r.error = "Проверьте загрузку моделей в ACE Music".into();
+                    r.error = "@checkModels".into();
                 }
                 continue;
             }
@@ -643,7 +641,7 @@ pub fn run(state: Shared) {
         }
         if let Err(e) = result {
             r.error = if replay {
-                format!("Не удалось воспроизвести запись. Продолжаем эфир. {e}")
+                format!("@failedReplay {e}")
             } else {
                 e
             };

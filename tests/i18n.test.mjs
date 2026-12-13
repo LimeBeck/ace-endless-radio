@@ -1,0 +1,42 @@
+import assert from 'node:assert/strict'
+import { readdirSync, readFileSync } from 'node:fs'
+import test from 'node:test'
+import { feedback, preferredLanguage, setLanguage, t } from '../src/i18n.ts'
+import { onAir } from '../src/onAir.ts'
+
+const read = (path) => readFileSync(new URL('../' + path, import.meta.url), 'utf8')
+
+test('a saved language takes priority, and unsupported locales fall back to English', () => {
+  assert.equal(preferredLanguage('en', 'ru-RU'), 'en')
+  assert.equal(preferredLanguage('ru', 'en-US'), 'ru')
+  assert.equal(preferredLanguage(null, 'ru'), 'ru')
+  assert.equal(preferredLanguage('invalid', 'ru_RU'), 'ru')
+  assert.equal(preferredLanguage(null, 'ja-JP'), 'en')
+})
+
+test('both languages cover the HTML labels, tooltips and native feedback IDs', () => {
+  const labels = [...read('index.html').matchAll(/data-(?:label|title|text)="(\w+)"/g)]
+  const native = readdirSync(new URL('../src-tauri/src', import.meta.url))
+    .filter((path) => path.endsWith('.rs'))
+    .flatMap((path) => read('src-tauri/src/' + path).match(/@\w+/g) || [])
+  assert.ok(labels.length && native.length)
+  for (const language of ['ru', 'en']) {
+    setLanguage(language)
+    for (const [, key] of labels) assert.ok(t(key).trim(), key)
+    for (const id of native) assert.notEqual(feedback(id), id)
+  }
+})
+
+test('changing language updates a live transition and its error details', () => {
+  const state = { playing: true, current: { tune: { wave: 'china' } }, tune: { wave: 'city' }, phase: 'queued' }
+  setLanguage('ru')
+  assert.equal(onAir(state, 'Ночной город', 'Фокус').caption, 'В очереди ACE')
+  assert.equal(feedback('@loadAudio • HTTP 404'), 'Ошибка загрузки звука • HTTP 404')
+  setLanguage('en')
+  assert.deepEqual(onAir(state, 'City at Night', 'Focus'), {
+    stationId: 'china', air: 'On air', caption: 'Queued in ACE', target: 'Up next · City at Night',
+  })
+  assert.equal(feedback('@loadAudio • HTTP 404'), 'Could not load audio • HTTP 404')
+  assert.equal(feedback('ACE Music • HTTP 400'), 'ACE Music • HTTP 400')
+  assert.equal(t('translate'), 'Translate to English')
+})

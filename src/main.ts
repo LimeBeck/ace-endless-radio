@@ -37,6 +37,7 @@ import {
   Minimize,
   type IconNode,
 } from 'lucide'
+import { feedback, language, preferredLanguage, setLanguage, t, type Message } from './i18n'
 import { waves, moods } from './catalog.json'
 import { animateMusic } from './visualizer'
 import { enableCovers, registerCovers } from './covers'
@@ -77,6 +78,10 @@ const moodIcons: Record<string, IconNode> = {
 }
 const wave = (id: string) => waves.find((w) => w.id === id) ?? waves[0]
 const mood = (id: string) => moods.find((m) => m.id === id) ?? moods[0]
+const nameOf = (item: { name: string; nameEn?: string }) =>
+  language === 'en' ? item.nameEn || item.name : item.name
+const genreOf = (station: (typeof waves)[number]) =>
+  language === 'en' ? station.genreEn || station.genre : station.genre
 const clock = (sec: number) => Math.floor(sec / 60) + ':' + String(Math.floor(sec % 60)).padStart(2, '0')
 const desktop = isTauri()
 const motion = window.matchMedia('(prefers-reduced-motion: reduce)')
@@ -113,7 +118,7 @@ for (const el of document.querySelectorAll<HTMLElement>('[data-icon]')) {
 $('#moods').innerHTML = moods
   .map(
     (m) =>
-      `<button data-mood="${m.id}" style="--tone:${m.color}">${icon(moodIcons[m.id] ?? AudioLines)}${icon(Check)}${m.name}</button>`,
+      `<button data-mood="${m.id}" style="--tone:${m.color}">${icon(moodIcons[m.id] ?? AudioLines)}${icon(Check)}<span></span></button>`,
   )
   .join('')
 $('#waves').innerHTML = waves
@@ -123,7 +128,7 @@ $('#waves').innerHTML = waves
     <div class="pic"><img src="/art/${w.id}.webp" data-art="${w.id}" alt="" draggable="false" loading="lazy" />
     <canvas class="scene" aria-hidden="true"></canvas>
     <span class="badge">${icon(Check)}</span></div>
-    <b>${w.name}</b><span>${w.genre}</span>
+    <b></b><span></span>
   </button>`,
   )
   .join('')
@@ -198,9 +203,9 @@ const liked = (track: Track) => s.likes.some((t) => track.id === t.id)
 const saving = new Set<string>()
 function saveButton(button: HTMLButtonElement, track: Track | null) {
   const pending = !!track && saving.has(track.id)
-  const action = pending ? 'Сохраняем' : 'Сохранить трек'
-  const label = track ? `${action} «${track.title}»` : 'Сохранить трек'
-  setIcon(button, label, pending ? LoaderCircle : Download, track ? label : 'Сначала включите радио')
+  const action = pending ? t('saving') : t('save')
+  const label = track ? `${action} «${track.title}»` : t('save')
+  setIcon(button, label, pending ? LoaderCircle : Download, track ? label : t('startFirst'))
   button.disabled = !track || pending
   button.setAttribute('aria-busy', String(pending))
   button.dataset.track = track?.id ?? ''
@@ -218,11 +223,11 @@ async function saveTrack(track: Track) {
   update()
   try {
     const progress = new Channel<string>()
-    progress.onmessage = (message) => toast(message, 4500)
-    const path = await invoke<string | null>('save_track', { id: track.id, progress })
-    if (path) toast('Трек сохранён · ' + path, 5500)
+    progress.onmessage = (message) => toast(feedback(message), 4500)
+    const path = await invoke<string | null>('save_track', { id: track.id, language, progress })
+    if (path) toast(t('saved') + path, 5500)
   } catch (error) {
-    toast(String(error), 5500)
+    toast(feedback(error), 5500)
   } finally {
     saving.delete(track.id)
     update()
@@ -247,38 +252,38 @@ let libraryKey = ''
 function library() {
   if (tab === 'radio') return
   const items = tab === 'likes' ? s.likes : s.history
-  const key = JSON.stringify([tab, items, s.likes.map((t) => t.id), s.current?.id, s.playing])
+  const key = JSON.stringify([language, tab, items, s.likes.map((t) => t.id), s.current?.id, s.playing])
   if (libraryKey === key) return
   libraryKey = key
   const list = $('#list')
-  show($('#library h2'), tab === 'likes' ? 'Избранное' : 'История эфира')
+  show($('#library h2'), tab === 'likes' ? t('favorites') : t('historyHeading'))
   if (!items.length) {
-    list.innerHTML =
-      tab === 'likes'
-        ? `<div class="empty">${icon(Heart)}<b>Здесь будут любимые треки</b><p>Нажмите на сердце в плеере, чтобы добавить трек в избранное и настроить радио под свой вкус.</p></div>`
-        : `<div class="empty">${icon(Headphones)}<b>Эфир ещё не начался</b><p>Включите радио, и здесь появятся последние 12 треков.</p></div>`
+    const favorites = tab === 'likes'
+    list.innerHTML = `<div class="empty">${icon(favorites ? Heart : Headphones)}
+      <b>${favorites ? t('emptyLikes') : t('emptyHistory')}</b>
+      <p>${favorites ? t('likesHint') : t('historyHint')}</p></div>`
     registerCovers()
     return
   }
   list.replaceChildren(
-    ...items.map((t) => {
+    ...items.map((track) => {
       const item = document.createElement('div')
-      const active = t.id === s.current?.id
+      const active = track.id === s.current?.id
       item.className = active ? 'entry active' : 'entry'
-      const w = wave(t.tune.wave)
+      const w = wave(track.tune.wave)
       item.innerHTML = `<button class="replay">
       <span class="preview"><img src="/art/${w.id}.webp" data-art="${w.id}" alt="" loading="lazy"/>
       <canvas class="scene" aria-hidden="true"></canvas></span>${icon(active && s.playing ? Pause : Play)}
-      <span><b></b><small>${w.name} · ${mood(t.tune.mood).name} · ${t.bpm} BPM${t.vocal ? ' · Вокал' : ''}</small></span>
+      <span><b></b><small>${nameOf(w)} · ${nameOf(mood(track.tune.mood))} · ${track.bpm} BPM${track.vocal ? t('vocal') : ''}</small></span>
     </button><button class="plain save-track"></button>
-    <button class="plain favourite" aria-pressed="${liked(t)}">${icon(Heart)}</button>`
+    <button class="plain favourite" aria-pressed="${liked(track)}">${icon(Heart)}</button>`
       const play = item.querySelector('button')!
-      play.querySelector('b')!.textContent = t.title
-      play.onclick = () => (active ? send({ type: 'toggle' }) : send({ type: 'replay', id: t.id }))
-      saveButton(item.querySelector<HTMLButtonElement>('.save-track')!, t)
+      play.querySelector('b')!.textContent = track.title
+      play.onclick = () => (active ? send({ type: 'toggle' }) : send({ type: 'replay', id: track.id }))
+      saveButton(item.querySelector<HTMLButtonElement>('.save-track')!, track)
       const heart = item.querySelector<HTMLButtonElement>('.favourite')!
-      heart.setAttribute('aria-label', liked(t) ? 'Убрать из избранного' : 'В избранное')
-      heart.onclick = () => like(t)
+      heart.setAttribute('aria-label', liked(track) ? t('remove') : t('add'))
+      heart.onclick = () => like(track)
       return item
     }),
   )
@@ -287,16 +292,16 @@ function library() {
 
 function render() {
   const current = s.current
-  const { stationId, air, caption, target } = onAir(s, wave(s.tune.wave).name, mood(s.tune.mood).name)
+  const { stationId, air, caption, target } = onAir(s, nameOf(wave(s.tune.wave)), nameOf(mood(s.tune.mood)))
   const station = wave(stationId)
   const starting = s.playing && !current
   const online = $('#connection')
   online.classList.toggle('online', s.online)
   online.title = s.online
-    ? 'Локальный сервис ACE Music подключён'
-    : s.playing || s.paused ? 'ACE Music не готов' : 'Для запуска ACE Music включите радио'
-  online.setAttribute('aria-label', s.online ? 'ACE Music подключён' : 'ACE Music не готов')
-  show($('#status'), s.online ? 'Подключён' : 'Нет связи')
+    ? t('service')
+    : s.playing || s.paused ? t('offline') : t('startService')
+  online.setAttribute('aria-label', s.online ? t('online') : t('offline'))
+  show($('#status'), s.online ? t('connected') : t('disconnected'))
   const art = $<HTMLImageElement>('#art')
   if (art.dataset.art !== station.id) {
     const layer = $<HTMLCanvasElement>('.hero .scene')
@@ -305,18 +310,18 @@ function render() {
     art.src = '/art/' + station.id + '.webp'
   }
   show($('#air'), air)
-  show($('#title'), station.name)
+  show($('#title'), nameOf(station))
   $('#lyrics').hidden = !current?.vocal
   showTrackTitle(current?.title ?? '')
   if (current) {
-    show($('#details'), current.bpm + ' BPM' + (current.personal ? '  ·  По вашим лайкам' : ''))
-  } else show($('#details'), station.genre)
+    show($('#details'), current.bpm + ' BPM' + (current.personal ? t('basedOn') : ''))
+  } else show($('#details'), genreOf(station))
   const btn = $('#play')
-  const action = s.playing ? 'Пауза' : s.paused ? 'Продолжить воспроизведение' : 'Включить радио'
-  setIcon(btn, action, s.playing ? Pause : Play, action + ' (Пробел)')
+  const action = s.playing ? t('pause') : s.paused ? t('resume') : t('play')
+  setIcon(btn, action, s.playing ? Pause : Play, action + t('space'))
   setIcon($('#dock-play'), action, s.playing ? Pause : Play)
-  show($('#back-to-player b'), station.name)
-  showError(s.error, starting ? 'Ждём эфир' : current ? air : '')
+  show($('#back-to-player b'), nameOf(station))
+  showError(feedback(s.error), starting ? t('waiting') : current ? air : '')
   if (!s.error) {
     const transition = current && s.playing && (target || s.changing)
     const status = transition ? [target, caption] : s.paused ? [air, caption] : [air]
@@ -327,7 +332,7 @@ function render() {
   const heart = $<HTMLButtonElement>('#like')
   heart.disabled = !current
   heart.setAttribute('aria-pressed', String(!!current && liked(current)))
-  heart.title = !current ? 'Сначала включите радио' : liked(current) ? 'Убрать из избранного' : 'В избранное'
+  heart.title = !current ? t('startFirst') : liked(current) ? t('remove') : t('add')
   heart.setAttribute('aria-label', heart.title)
   saveButton($('#save-track'), current)
   $<HTMLButtonElement>('#skip').disabled = !current
@@ -343,9 +348,9 @@ function render() {
   if (volume > 0) lastVolume = volume
   setIcon(
     $('#mute'),
-    volume ? 'Без звука' : 'Включить звук',
+    volume ? t('mute') : t('unmute'),
     volume ? (volume > 40 ? Volume2 : Volume1) : VolumeX,
-    volume ? 'Без звука · ' + volume + '%' : 'Включить звук',
+    volume ? t('mute') + ' · ' + volume + '%' : t('unmute'),
   )
   slider(input('volume'), volume)
   slider(input('fade'), s.fade)
@@ -357,7 +362,7 @@ function render() {
   input('covers').checked = covers
   enableCovers(covers)
   animateMusic(desktop && enabled && s.playing && !!current && s.volume > 0 && !document.hidden)
-  show($('#seconds'), s.fade + ' с')
+  show($('#seconds'), s.fade + t('seconds'))
   for (const el of document.querySelectorAll<HTMLElement>('button[data-wave]')) {
     const selected = s.tune.wave === el.dataset.wave
     el.setAttribute('aria-pressed', String(selected))
@@ -383,14 +388,14 @@ async function refresh() {
   if (!desktop || busy) return false
   const id = ++refreshId
   try {
-    const snapshot = await invoke<Snapshot>('snapshot')
+    const snapshot = await invoke<Snapshot>('snapshot', { language })
     if (!busy && id === refreshId) {
       s = snapshot
       render()
       return true
     }
   } catch (e) {
-    showError(String(e))
+    showError(feedback(e))
   }
   return false
 }
@@ -402,7 +407,7 @@ async function send(action: Record<string, unknown>) {
     else if (action.type === 'vocals') s.vocals = action.value as Vocals
     else if (action.type === 'animations') s.animations = Boolean(action.value)
     else if (action.type === 'covers') s.covers = Boolean(action.value)
-    else toast('Для воспроизведения откройте приложение ACE Radio')
+    else toast(t('desktopPlay'))
     render()
     return false
   }
@@ -412,7 +417,7 @@ async function send(action: Record<string, unknown>) {
     await invoke('control', { action })
     accepted = true
   } catch (e) {
-    toast(String(e))
+    toast(feedback(e))
   } finally {
     busy--
   }
@@ -427,9 +432,9 @@ async function like(track: Track) {
   toast(
     liked(track)
       ? s.personal
-        ? 'В избранном · Учтём в новых треках'
-        : 'Добавлено в избранное'
-      : 'Убрано из избранного',
+        ? t('likedPersonal')
+        : t('liked')
+      : t('unliked'),
   )
 }
 
@@ -439,7 +444,7 @@ $('#back-to-player').onclick = () => {
   $('.hero').scrollIntoView({ block: 'start' })
 }
 $('#skip').onclick = () => {
-  if (!s.ready) toast('Переключим, как только трек будет готов')
+  if (!s.ready) toast(t('skipWhenReady'))
   send({ type: 'skip' })
 }
 $('#like').onclick = () => s.current && like(s.current)
@@ -493,6 +498,33 @@ window.onkeydown = (e) => {
     send({ type: 'toggle' })
   }
 }
-render()
-void refresh()
+const languagePicker = $<HTMLSelectElement>('#language')
+function applyLanguage() {
+  document.documentElement.lang = language
+  languagePicker.value = language
+  for (const el of document.querySelectorAll<HTMLElement>('[data-text], [data-label], [data-title]')) {
+    const { text, label, title } = el.dataset
+    if (text) show(el, t(text as Message))
+    if (label) el.setAttribute('aria-label', t(label as Message))
+    if (title) el.title = t(title as Message)
+  }
+  for (const m of moods) show($(`[data-mood="${m.id}"] span`), nameOf(m))
+  for (const w of waves) {
+    const button = $(`[data-wave="${w.id}"]`)
+    show(button.querySelector('b')!, nameOf(w))
+    show(button.querySelector(':scope > span')!, genreOf(w))
+  }
+  render()
+  void refresh()
+}
+
+const languageKey = 'ace-radio.language'
+setLanguage(preferredLanguage(localStorage.getItem(languageKey), navigator.language))
+languagePicker.onchange = () => {
+  setLanguage(preferredLanguage(languagePicker.value, navigator.language))
+  localStorage.setItem(languageKey, language)
+  $('#toast').hidden = true
+  applyLanguage()
+}
+applyLanguage()
 if (desktop) window.setInterval(refresh, 400)

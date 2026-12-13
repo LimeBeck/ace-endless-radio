@@ -615,7 +615,7 @@ h2 {
   stroke-width: 2.6;
 }
 #moods button[aria-pressed='true'] svg:first-child,
-#moods button:not([aria-pressed='true']) svg:last-child {
+#moods button:not([aria-pressed='true']) svg:last-of-type {
   display: none;
 }
 #waves {
@@ -1479,7 +1479,7 @@ body:not(.immersive) #fullscreen svg:last-of-type,
   font-size: 13px;
   color: #c7c7d0;
 }
-#song-settings select {
+#options select {
   width: 100%;
   display: block;
   margin-top: 6px;
@@ -1493,7 +1493,11 @@ body:not(.immersive) #fullscreen svg:last-of-type,
   cursor: pointer;
   text-overflow: ellipsis;
 }
-#song-settings select:focus-visible {
+#options #language {
+  margin: 0;
+  min-width: 135px;
+}
+#options select:focus-visible {
   outline: 2px solid var(--accent);
 }
 .models-info {

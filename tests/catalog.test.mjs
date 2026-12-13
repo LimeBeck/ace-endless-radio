@@ -26,3 +26,15 @@ test('every station offers playable arrangements in every mood', () => {
     }
   }
 })
+
+test('both languages cover station names, moods, genres and corresponding instrumental titles', () => {
+  for (const item of [...waves, ...moods]) {
+    assert.ok(item.name.trim() && item.nameEn.trim(), item.id)
+    assert.doesNotMatch(item.nameEn, /[а-яё]/i)
+  }
+  for (const wave of waves) {
+    assert.doesNotMatch(wave.genreEn || wave.genre, /[а-яё]/i)
+    assert.equal(wave.titlesEn.length, wave.titles.length, wave.id)
+    assert.ok(wave.titlesEn.every((title) => title.trim() && !/[а-яё]/i.test(title)), wave.id)
+  }
+})

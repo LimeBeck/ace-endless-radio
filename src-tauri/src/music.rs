@@ -1,3 +1,4 @@
+use crate::Language;
 use rand::{prelude::IndexedRandom, Rng};
 use serde::{Deserialize, Serialize};
 use std::sync::LazyLock;
@@ -37,6 +38,8 @@ struct Wave {
     instruments: Vec<String>,
     rhythms: Vec<String>,
     titles: Vec<String>,
+    #[serde(default, rename = "titlesEn")]
+    titles_en: Vec<String>,
     #[serde(default)]
     languages: Vec<String>,
 }
@@ -156,6 +159,22 @@ fn read_title<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<Strin
 }
 
 impl Track {
+    pub fn display_title(&self, language: Language) -> &str {
+        if language == Language::Ru || self.vocal.is_some() {
+            return &self.title;
+        }
+        // Older profiles can refer to tracks that have left the catalog.
+        CATALOG
+            .waves
+            .iter()
+            .find(|w| w.id == self.tune.wave)
+            .and_then(|w| {
+                let index = w.titles.iter().position(|title| title == &self.title)?;
+                w.titles_en.get(index)
+            })
+            .unwrap_or(&self.title)
+    }
+
     fn station(&self) -> (&Wave, &Mood) {
         let wave = CATALOG
             .waves
@@ -382,7 +401,7 @@ impl Profile {
         if let Some(i) = self.likes.iter().position(|t| t.id == id) {
             self.likes.remove(i);
         } else {
-            let t = self.find(id).ok_or("Трек не найден")?.clone();
+            let t = self.find(id).ok_or("@trackMissing")?.clone();
             self.likes.insert(0, t);
         }
         Ok(())
@@ -483,6 +502,20 @@ mod tests {
         assert_eq!(plain_title("## __«На орбите»__"), "На орбите");
         assert_eq!(plain_title("`遠い空`（夜）"), "遠い空（夜）");
         assert_eq!(plain_title("**Side_A** (Mix #2)"), "Side_A (Mix #2)");
+    }
+
+    #[test]
+    fn localize_catalog_titles_without_renaming_recordings_or_songs() {
+        let mut track = Profile::default().generate(&mut rand::rng());
+        track.tune.wave = "china".into();
+        track.title = "Журавли над Янцзы".into();
+        assert_eq!(track.display_title(Language::En), "Cranes over the Yangtze");
+        assert_eq!(track.display_title(Language::Ru), "Журавли над Янцзы");
+        track.vocal = Some(Vocal { language: None });
+        assert_eq!(track.display_title(Language::En), "Журавли над Янцзы");
+        track.vocal = None;
+        track.tune.wave = "removed".into();
+        assert_eq!(track.display_title(Language::En), track.title);
     }
 
     #[test]

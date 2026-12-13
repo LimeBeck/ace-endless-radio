@@ -1,3 +1,4 @@
+import { feedback, language, t } from './i18n'
 import { invoke } from '@tauri-apps/api/core'
 
 export type Vocals = {
@@ -13,24 +14,27 @@ export function initVocals(desktop: boolean, save: (v: Vocals) => void) {
   let preferences: Vocals
   let models: string[] = []
   let error = ''
+  let renderedLanguage = language
 
   function update() {
+    renderedLanguage = language
     for (const mode of modes) mode.checked = mode.value === preferences.mode
     const chosen = preferences.model || models[0] || ''
-    const auto = models.length ? 'Авто · ' + models[0] : 'Авто'
+    const auto = models.length ? t('auto') + ' · ' + models[0] : t('auto')
     const missing = !!preferences.model && !models.includes(preferences.model)
     picker.replaceChildren(new Option(auto, ''), ...models.map((name) => new Option(name, name)))
     if (missing) picker.add(new Option(preferences.model, preferences.model))
     picker.value = preferences.model
     picker.title = chosen
     status.textContent = refresh.disabled
-      ? 'Ищем локальные модели…'
-      : error ||
+      ? t('scanning')
+      : feedback(error) ||
+        (!desktop ? t('desktopModels') : !models.length ? t('noModel') : '') ||
         (missing
-          ? 'Модель недоступна. Выберите другую.'
+          ? t('missing')
           : preferences.mode === 'sometimes'
-            ? 'Новый промпт для каждого трека. Вокал примерно в одном из трёх.'
-            : 'Модель описывает звучание каждого трека для ACE.')
+            ? t('occasional')
+            : t('arrangingHint'))
   }
 
   async function load() {
@@ -39,11 +43,7 @@ export function initVocals(desktop: boolean, save: (v: Vocals) => void) {
     update()
     try {
       models = desktop ? await invoke<string[]>('local_models') : []
-      error = !desktop
-        ? 'Модели доступны в приложении ACE Radio.'
-        : models.length
-          ? ''
-          : 'Без локальной модели радио использует описания из каталога. Для песен нужна модель.'
+      error = ''
     } catch (e) {
       models = []
       error = String(e)
@@ -69,7 +69,7 @@ export function initVocals(desktop: boolean, save: (v: Vocals) => void) {
   return {
     open: load,
     render(next: Vocals) {
-      if (preferences?.mode === next.mode && preferences.model === next.model) return
+      if (renderedLanguage === language && preferences?.mode === next.mode && preferences.model === next.model) return
       preferences = next
       update()
     },
@@ -97,12 +97,12 @@ function initSong(selectedModel: () => string) {
     request++
   }
 
-  function display(text: string, russian: boolean) {
+  function display(text: string, isTranslation: boolean) {
     const fraction = song.scrollTop / Math.max(1, song.scrollHeight - song.clientHeight)
-    translated = russian
+    translated = isTranslation
     words.textContent = text
-    copyLabel.textContent = 'Скопировать'
-    translateLabel.textContent = russian ? 'Показать оригинал' : 'Перевести на русский'
+    copyLabel.textContent = t('copy')
+    translateLabel.textContent = isTranslation ? t('original') : t('translate')
     song.scrollTop = fraction * (song.scrollHeight - song.clientHeight)
   }
 
@@ -111,11 +111,11 @@ function initSong(selectedModel: () => string) {
     if (translated) return display(original, false)
     const current = request
     translate.disabled = true
-    translateLabel.textContent = 'Переводим…'
-    const key = JSON.stringify([selectedModel(), original])
+    translateLabel.textContent = t('translating')
+    const key = JSON.stringify([language, selectedModel(), original])
     let pending = translations.get(key)
     if (!pending) {
-      pending = invoke<string>('translate_lyrics', { text: original })
+      pending = invoke<string>('translate_lyrics', { text: original, language })
       translations.set(key, pending)
       if (translations.size > 12) translations.delete(translations.keys().next().value!)
     }
@@ -125,8 +125,8 @@ function initSong(selectedModel: () => string) {
     } catch (e) {
       translations.delete(key)
       if (request === current) {
-        translateLabel.textContent = 'Перевести на русский'
-        status.textContent = String(e)
+        translateLabel.textContent = t('translate')
+        status.textContent = feedback(e)
       }
     } finally {
       if (request === current) translate.disabled = false
@@ -145,23 +145,23 @@ function initSong(selectedModel: () => string) {
       const selection = window.getSelection()
       selection?.selectAllChildren(words)
       if (!selection || !document.execCommand('copy')) {
-        status.textContent = 'Выделите текст и нажмите Ctrl+C.'
+        status.textContent = t('copyHint')
         return
       }
       selection.removeAllRanges()
     }
     if (request !== current || words.textContent !== text) return
-    copyLabel.textContent = 'Скопировано'
+    copyLabel.textContent = t('copied')
     clearTimeout(copiedTimer)
     copiedTimer = window.setTimeout(() => {
-      copyLabel.textContent = 'Скопировать'
+      copyLabel.textContent = t('copy')
     }, 1800)
   }
 
   return async (track: { title: string; id: string; vocal: { language: string | null } | null }) => {
     const current = ++request
     document.getElementById('song-title')!.textContent = track.title
-    words.textContent = 'Открываем текст…'
+    words.textContent = t('opening')
     status.textContent = ''
     actions.hidden = true
     song.showModal()
@@ -171,11 +171,11 @@ function initSong(selectedModel: () => string) {
       if (request !== current) return
       original = text
       translate.disabled = false
-      translate.hidden = track.vocal?.language === 'Russian'
+      translate.hidden = track.vocal?.language === (language === 'ru' ? 'Russian' : 'English')
       actions.hidden = false
       display(text, false)
     } catch (e) {
-      if (request === current) words.textContent = String(e)
+      if (request === current) words.textContent = feedback(e)
     }
   }
 }

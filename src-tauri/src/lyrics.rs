@@ -1,7 +1,7 @@
 //! Local inference for song lyrics, ACE music captions and translation.
-use crate::llama;
 use crate::music::{plain_title, Track};
 use crate::player::Shared;
+use crate::{llama, Language};
 use serde::Deserialize;
 use serde_json::{json, Value};
 use std::{
@@ -10,7 +10,7 @@ use std::{
 };
 
 const API: &str = "http://127.0.0.1:11434/api";
-const UNAVAILABLE: &str = "Добавьте GGUF для llama.cpp или запустите Ollama.";
+const UNAVAILABLE: &str = "@installModel";
 type Result<T> = std::result::Result<T, String>;
 
 fn client(seconds: u64) -> ureq::Agent {
@@ -147,7 +147,7 @@ pub enum Task<'a> {
         language: Option<&'a str>,
         seed: u32,
     },
-    Translate(usize),
+    Translate(usize, Language),
 }
 
 fn schema(task: Task) -> Value {
@@ -157,7 +157,7 @@ fn schema(task: Task) -> Value {
             "properties":{"caption":{"type":"string","minLength":60,"maxLength":640}}
         });
     }
-    if let Task::Translate(count) = task {
+    if let Task::Translate(count, _) = task {
         return json!({
             "type": "object", "required": ["lines"], "additionalProperties": false,
             "properties": {"lines": {"type":"array", "items":{"type":"string"},
@@ -274,7 +274,7 @@ impl WrittenSong {
 }
 
 fn format_lyrics(content: &str, language: Option<&str>) -> Result<WrittenSong> {
-    const INVALID: &str = "Модель вернула неполный текст. Попробуйте другую модель.";
+    const INVALID: &str = "@incompleteLyrics";
     let song = Song::parse(content).ok_or(INVALID)?;
     if !song.about.chars().any(char::is_alphabetic) || song.about.contains(['\n', '\r', '[', ']']) {
         return Err(INVALID.into());
@@ -335,11 +335,11 @@ fn format_lyrics(content: &str, language: Option<&str>) -> Result<WrittenSong> {
         .count()
         < 16
     {
-        return Err("Модель написала текст на другом языке. Попробуйте другую модель.".into());
+        return Err("@wrongLanguage".into());
     }
     let unique: std::collections::HashSet<_> = lines.collect();
     if unique.len() < 11 {
-        return Err("Слишком много повторов в тексте песни.".into());
+        return Err("@repeatedLines".into());
     }
     Ok(WrittenSong {
         title,
@@ -356,16 +356,16 @@ fn complete(
     cancelled: impl Fn() -> bool,
 ) -> Result<String> {
     static INFERENCE: std::sync::Mutex<()> = std::sync::Mutex::new(());
-    let _guard = INFERENCE.lock().map_err(|_| "Модель недоступна")?;
+    let _guard = INFERENCE.lock().map_err(|_| "@modelUnavailable")?;
     if cancelled() {
-        return Err("Запрос отменён".into());
+        return Err("@cancelled".into());
     }
     let model = discover(selected)?
         .into_iter()
         .next()
-        .ok_or("Локальная языковая модель не найдена. Проверьте выбор в настройках.")?;
+        .ok_or("@modelMissing")?;
     if cancelled() {
-        return Err("Запрос отменён".into());
+        return Err("@cancelled".into());
     }
     match model.engine {
         Engine::Llama(path) => llama::generate(&path, prompt, task, cancelled),
@@ -390,7 +390,7 @@ fn compose_song(
     let language = track
         .vocal
         .as_ref()
-        .ok_or("Запрошен инструментальный трек")?
+        .ok_or("@instrumental")?
         .language
         .as_deref();
     let prompt = prompt(track, language);
@@ -402,7 +402,7 @@ fn compose_song(
             return Ok(song);
         }
     }
-    Err("Модель повторила название настроения в песне.".into())
+    Err("@repeatedMood".into())
 }
 
 pub fn write_music(
@@ -420,7 +420,7 @@ pub fn write_music(
     music_caption(track, &content).ok_or_else(|| {
         #[cfg(test)]
         eprintln!("Rejected caption: {content}");
-        "Модель не вернула описание музыки".into()
+        "@noCaption".into()
     })
 }
 
@@ -485,13 +485,13 @@ fn ollama_chat(
         Task::Song { seed, .. } => {
             json!({"temperature":0.65,"repeat_penalty":1.04,"num_ctx":2048,"num_predict":800,"seed":seed})
         }
-        Task::Translate(_) => json!({"temperature":0.15,"num_ctx":4096,"num_predict":1600}),
+        Task::Translate(..) => json!({"temperature":0.15,"num_ctx":4096,"num_predict":1600}),
     };
     let message = match task {
         Task::Song { .. } => format!(
             "{prompt} Return JSON in this order. Start with about (one sentence describing the subject), then verse1, chorus, verse2, bridge (four lines each), then title (plain text without Markdown or translation)."
         ),
-        Task::Music { .. } | Task::Translate(_) => prompt.to_owned(),
+        Task::Music { .. } | Task::Translate(..) => prompt.to_owned(),
     };
     let mut body = json!({
         "model":name, "stream":true, "keep_alive":0,
@@ -508,10 +508,10 @@ fn ollama_chat(
     let mut content = String::new();
     for line in BufReader::new(response.body_mut().as_reader()).lines() {
         if cancelled() {
-            return Err("Запрос отменён".into());
+            return Err("@cancelled".into());
         }
-        let line = line.map_err(|_| "Прервано соединение с Ollama")?;
-        let row: Value = serde_json::from_str(&line).map_err(|_| "Некорректный ответ Ollama")?;
+        let line = line.map_err(|_| "@ollamaDisconnected")?;
+        let row: Value = serde_json::from_str(&line).map_err(|_| "@ollamaInvalid")?;
         if let Some(err) = row["error"].as_str() {
             return Err(format!("Ollama • {name} • {err}"));
         }
@@ -522,26 +522,34 @@ fn ollama_chat(
             return Ok(content);
         }
     }
-    Err("Ollama не завершила генерацию текста".into())
+    Err("@ollamaIncomplete".into())
 }
 
 #[tauri::command]
-pub async fn translate_lyrics(text: String, state: tauri::State<'_, Shared>) -> Result<String> {
+pub async fn translate_lyrics(
+    text: String,
+    language: Language,
+    state: tauri::State<'_, Shared>,
+) -> Result<String> {
     let radio = state.inner().clone();
     let selected = radio.lock().unwrap().profile.vocals.model.clone();
     tauri::async_runtime::spawn_blocking(move || {
-        translate(&text, |task, prompt| {
+        translate(&text, language, |task, prompt| {
             complete(task, prompt, &selected, || radio.lock().unwrap().closing)
         })
     })
     .await
-    .map_err(|_| "Не удалось перевести текст")?
+    .map_err(|_| "@translationError")?
 }
 
 // Translate repeated lines only once so all choruses keep the same wording.
-fn translate(text: &str, run: impl FnOnce(Task, &str) -> Result<String>) -> Result<String> {
+fn translate(
+    text: &str,
+    language: Language,
+    run: impl FnOnce(Task, &str) -> Result<String>,
+) -> Result<String> {
     if text.len() > 16_384 {
-        return Err("Слишком длинный текст для перевода.".into());
+        return Err("@translationLength".into());
     }
     enum Part<'a> {
         Line(usize),
@@ -552,9 +560,9 @@ fn translate(text: &str, run: impl FnOnce(Task, &str) -> Result<String>) -> Resu
     for line in text.lines().map(str::trim) {
         let label = match line {
             "" => "",
-            "[Verse]" => "[Куплет]",
-            "[Chorus]" => "[Припев]",
-            "[Bridge]" => "[Бридж]",
+            "[Verse]" if language == Language::Ru => "[Куплет]",
+            "[Chorus]" if language == Language::Ru => "[Припев]",
+            "[Bridge]" if language == Language::Ru => "[Бридж]",
             _ if line.starts_with('[') && line.ends_with(']') => line,
             _ => {
                 let index = source.iter().position(|s| s == &line).unwrap_or_else(|| {
@@ -568,24 +576,31 @@ fn translate(text: &str, run: impl FnOnce(Task, &str) -> Result<String>) -> Resu
         parts.push(Part::Label(label));
     }
     if source.is_empty() || source.len() > 32 {
-        return Err("Не удалось разобрать текст песни.".into());
+        return Err("@parseLyrics".into());
     }
     let count = source.len();
+    let (target, pronouns) = match language {
+        Language::Ru => ("Russian", " Use informal singular ты for you."),
+        Language::En => ("English", ""),
+    };
     let prompt = format!(
-        "Translate these {count} lines into natural Russian. Translate the meaning of each line faithfully, preserving every detail, tense, and the order of lines. Use informal singular ты for you. No rhyming, commentary or new lyrics. Return JSON with a lines array of exactly {count} Russian translations. Source lines:\n{}",
+        "Translate these {count} lines into natural {target}. Translate the meaning of each line faithfully, preserving every detail, tense, and the order of lines.{pronouns} No rhyming, commentary or new lyrics. Return JSON with a lines array of exactly {count} {target} translations. Source lines:\n{}",
         json!(source)
     );
-    let output = run(Task::Translate(count), &prompt)?;
+    let output = run(Task::Translate(count, language), &prompt)?;
     #[derive(Deserialize)]
     struct Translation {
         lines: Vec<String>,
     }
-    let invalid = "Модель не вернула полный перевод на русский. Попробуйте ещё раз.";
+    let invalid = "@translationIncomplete";
     let Translation { lines } = serde_json::from_str(&output).map_err(|_| invalid)?;
     if lines.len() != count
         || lines.iter().any(|s| {
             s.contains(['\r', '\n', '[', ']', '�'])
-                || !s.chars().any(|c| matches!(c,'а'..='я'|'А'..='Я'|'ё'|'Ё'))
+                || !s.chars().any(|c| match language {
+                    Language::En => c.is_ascii_alphabetic(),
+                    Language::Ru => matches!(c, 'а'..='я'|'А'..='Я'|'ё'|'Ё'),
+                })
         })
     {
         return Err(invalid.into());
@@ -801,10 +816,27 @@ mod tests {
     }
 
     #[test]
+    fn english_translation_uses_english_sections_and_rejects_wrong_script() {
+        let text = "[Verse]\nПадает снег\n\n[Chorus]\nМы поём";
+        let result = translate(text, Language::En, |task, prompt| {
+            assert!(matches!(task, Task::Translate(2, Language::En)));
+            assert!(prompt.contains("natural English"));
+            assert!(!prompt.contains("Russian"));
+            Ok(json!({"lines":["Snow falls", "We sing"]}).to_string())
+        })
+        .unwrap();
+        assert_eq!(result, "[Verse]\nSnow falls\n\n[Chorus]\nWe sing");
+        assert!(translate(text, Language::En, |_, _| Ok(
+            json!({"lines":["Snow falls", "Мы поём"]}).to_string()
+        ))
+        .is_err());
+    }
+
+    #[test]
     fn translation_preserves_sections_and_reuses_refrains() {
         let text = "[Verse]\nSnow falls\n\n[Chorus]\nWe sing\n\n[Chorus]\nWe sing";
-        let result = translate(text, |task, prompt| {
-            assert!(matches!(task, Task::Translate(2)));
+        let result = translate(text, Language::Ru, |task, prompt| {
+            assert!(matches!(task, Task::Translate(2, Language::Ru)));
             assert_eq!(prompt.matches("We sing").count(), 1);
             Ok(json!({"lines":["Падает снег", "Мы поём"]}).to_string())
         })
@@ -814,7 +846,10 @@ mod tests {
             "[Куплет]\nПадает снег\n\n[Припев]\nМы поём\n\n[Припев]\nМы поём"
         );
         for bad in [json!([]), json!(["Нет"]), json!(["Snow", "Мы поём"])] {
-            assert!(translate(text, |_, _| Ok(json!({"lines":bad}).to_string())).is_err());
+            assert!(translate(text, Language::Ru, |_, _| Ok(
+                json!({"lines":bad}).to_string()
+            ))
+            .is_err());
         }
     }
 
@@ -823,12 +858,20 @@ mod tests {
     fn live_translation() {
         let selected = std::env::var("TEST_MODEL").unwrap_or_default();
         let original = "[Verse]\nThe morning train has gone\nI wait alone at the station\nYour red scarf is on the bench\nSnow is falling on the tracks\n\n[Chorus]\nI can still hear your voice\nCome back before the spring\nLight a candle in the window\nI will find my way home";
-        let result = translate(original, |task, prompt| {
+        let result = translate(original, Language::Ru, |task, prompt| {
             complete(task, prompt, &selected, || false)
         })
         .unwrap();
         eprintln!("{result}");
         assert!(result.contains("[Припев]"));
+
+        let original = "[Verse]\nПоезд ушёл\nСнег ложится на рельсы\n\n[Chorus]\nЯ слышу твой голос\nВернись до весны";
+        let english = translate(original, Language::En, |task, prompt| {
+            complete(task, prompt, &selected, || false)
+        })
+        .unwrap();
+        eprintln!("{english}");
+        assert!(english.contains("[Chorus]"));
     }
 
     #[test]

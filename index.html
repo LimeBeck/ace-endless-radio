@@ -12,23 +12,23 @@
     <header>
       <div class="wrap top">
         <div class="wordmark"><img src="/mark.svg" alt="" width="38" height="38" />ACE Radio</div>
-        <nav aria-label="Разделы">
-          <button data-tab="radio" aria-current="page"><i data-icon="Radio"></i>Радио</button>
-          <button data-tab="likes"><i data-icon="Heart"></i>Избранное</button>
-          <button data-tab="history"><i data-icon="History"></i>История</button>
+        <nav data-label="sections">
+          <button data-tab="radio" aria-current="page"><i data-icon="Radio"></i><span data-text="radio"></span></button>
+          <button data-tab="likes"><i data-icon="Heart"></i><span data-text="favorites"></span></button>
+          <button data-tab="history"><i data-icon="History"></i><span data-text="history"></span></button>
         </nav>
         <div class="service">
           <span id="connection" role="img" aria-label="ACE Music">
             <i data-icon="CircleCheck"></i><i data-icon="Unplug"></i><span>ACE Music</span>
           </span>
-          <button id="settings" class="plain" aria-label="Настройки" title="Настройки">
+          <button id="settings" class="plain" data-label="settings" data-title="settings">
             <i data-icon="Settings"></i>
           </button>
         </div>
       </div>
     </header>
     <main class="wrap">
-      <section class="hero" aria-label="Плеер" tabindex="-1">
+      <section class="hero" data-label="player" tabindex="-1">
         <img class="cover" id="art" src="/art/city.webp" alt="" />
         <canvas class="scene" aria-hidden="true"></canvas>
         <div id="glow" aria-hidden="true"></div>
@@ -36,8 +36,8 @@
         <button
           id="hide-interface"
           class="round"
-          aria-label="Скрыть интерфейс"
-          title="Скрыть интерфейс (H). Вернуть — щелчком по обложке или клавишей H"
+          data-label="hide"
+          data-title="hideHint"
           aria-keyshortcuts="H"
         >
           <i data-icon="EyeOff"></i>
@@ -45,37 +45,37 @@
         <button
           id="fullscreen"
           class="round"
-          aria-label="На весь экран"
-          title="На весь экран (F11)"
+          data-label="fullscreen"
+          data-title="fullscreenHint"
           aria-keyshortcuts="F11"
         >
           <i data-icon="Maximize"></i>
           <i data-icon="Minimize"></i>
         </button>
         <div class="hero-content">
-          <div class="label"><i data-icon="AudioLines"></i><span id="air" role="status">Моя волна</span></div>
-          <h1 id="title">Ночной город</h1>
+          <div class="label"><i data-icon="AudioLines"></i><span id="air" role="status" data-text="myStation"></span></div>
+          <h1 id="title"></h1>
           <div class="subtitle">
             <span id="track-title" hidden><span><bdi></bdi><bdi aria-hidden="true"></bdi></span></span>
             <span id="details"></span>
-            <button id="lyrics" hidden>Текст песни</button>
+            <button id="lyrics" hidden data-text="lyrics"></button>
           </div>
           <div class="controls">
-            <button id="play" class="round" aria-label="Включить радио" title="Включить радио (Пробел)">
+            <button id="play" class="round" data-label="play" data-title="playHint">
               <i data-icon="Play"></i>
             </button>
-            <button id="skip" class="round" title="Следующий трек" aria-label="Следующий трек">
+            <button id="skip" class="round" data-title="skip" data-label="skip">
               <i data-icon="SkipForward"></i>
             </button>
-            <button id="like" class="round" aria-label="В избранное" title="В избранное">
+            <button id="like" class="round" data-label="add" data-title="add">
               <i data-icon="Heart"></i>
             </button>
-            <button id="save-track" class="round save-track" aria-label="Сохранить трек" disabled></button>
+            <button id="save-track" class="round save-track" data-label="save" disabled></button>
             <span class="split"></span>
-            <button id="mute" class="plain" aria-label="Без звука" title="Без звука">
+            <button id="mute" class="plain" data-label="mute" data-title="mute">
               <i data-icon="Volume2"></i>
             </button>
-            <input type="range" min="0" max="100" value="65" id="volume" aria-label="Громкость" />
+            <input type="range" min="0" max="100" value="65" id="volume" data-label="volume" />
           </div>
         </div>
         <div class="track" hidden>
@@ -95,20 +95,20 @@
       <div id="radio">
         <div id="dock" hidden>
           <div class="wrap">
-            <button id="dock-play" aria-label="Включить радио"></button>
-            <button id="back-to-player" title="К плееру">
+            <button id="dock-play" data-label="play"></button>
+            <button id="back-to-player" data-title="back">
               <span><b></b><span id="dock-status"></span></span>
-              <span>К плееру</span><i data-icon="ArrowUp"></i>
+              <span data-text="back"></span><i data-icon="ArrowUp"></i>
             </button>
           </div>
         </div>
         <section>
-          <h2>Настроение</h2>
-          <div id="moods" role="group" aria-label="Настроение"></div>
+          <h2 data-text="mood"></h2>
+          <div id="moods" role="group" data-label="mood"></div>
         </section>
         <section>
-          <h2>Тематические волны</h2>
-          <div id="waves" role="group" aria-label="Тематические волны"></div>
+          <h2 data-text="stations"></h2>
+          <div id="waves" role="group" data-label="stations"></div>
         </section>
       </div>
       <section id="library" hidden>
@@ -118,66 +118,67 @@
     </main>
     <dialog id="options" aria-labelledby="dialog-title">
       <div class="row">
-        <h2 id="dialog-title">Настройки</h2>
-        <button class="plain" id="close" aria-label="Закрыть"><i data-icon="X"></i></button>
+        <h2 id="dialog-title" data-text="settings"></h2>
+        <button class="plain" id="close" data-label="close"><i data-icon="X"></i></button>
+      </div>
+      <div class="setting">
+        <label for="language" data-text="language"></label>
+        <select id="language">
+          <option value="ru" lang="ru">Русский</option>
+          <option value="en" lang="en">English</option>
+        </select>
       </div>
       <div class="setting" id="vocals">
-        <strong id="vocals-label">Вокал в треках</strong>
+        <strong id="vocals-label" data-text="vocals"></strong>
         <div class="modes" role="radiogroup" aria-labelledby="vocals-label">
-          <label><input type="radio" name="vocals" value="always" /><span>Всегда</span></label>
-          <label><input type="radio" name="vocals" value="never" checked /><span>Никогда</span></label>
-          <label><input type="radio" name="vocals" value="sometimes" /><span>Иногда</span></label>
+          <label><input type="radio" name="vocals" value="always" /><span data-text="always"></span></label>
+          <label><input type="radio" name="vocals" value="never" checked /><span data-text="never"></span></label>
+          <label><input type="radio" name="vocals" value="sometimes" /><span data-text="sometimes"></span></label>
         </div>
         <div id="song-settings">
-          <label
-            >Модель для промптов ACE и текстов песен<select id="model">
-              <option value="">Авто</option>
-            </select></label
-          >
+          <label>
+            <span data-text="model"></span>
+            <select id="model"></select>
+          </label>
           <div class="models-info">
             <span id="models-status" role="status"></span>
-            <button id="refresh-models" title="Обновить список моделей" aria-label="Обновить список моделей">
+            <button id="refresh-models" data-title="refresh" data-label="refresh">
               <i data-icon="RefreshCw"></i>
             </button>
           </div>
         </div>
       </div>
       <div class="setting">
-        <label for="personal">Учитывать мои лайки</label>
+        <label for="personal" data-text="personal"></label>
         <input id="personal" type="checkbox" role="switch" checked />
-        <p>
-          Модель учитывает звучание избранных треков. Больше всего влияют лайки на той же волне и с тем же настроением.
-        </p>
+        <p data-text="personalHint"></p>
       </div>
       <div class="setting">
-        <label for="covers">Живые обложки</label>
+        <label for="covers" data-text="covers"></label>
         <input id="covers" type="checkbox" role="switch" />
       </div>
       <div class="setting">
-        <label for="animations">Анимация в такт музыке</label>
+        <label for="animations" data-text="animations"></label>
         <input id="animations" type="checkbox" role="switch" />
       </div>
       <div class="setting">
-        <label for="fade">Плавный переход</label><output id="seconds" for="fade">5 с</output>
+        <label for="fade" data-text="fade"></label><output id="seconds" for="fade"></output>
         <input type="range" id="fade" min="1" max="10" value="5" />
       </div>
       <div class="setting">
         <strong>ACE Music</strong><span id="status"></span>
-        <p>
-          Генерация идёт на этом компьютере. Радио хранит в ACE избранное и последние 12 треков. При задержке
-          генерации текущий трек зацикливается.
-        </p>
+        <p data-text="storage"></p>
       </div>
     </dialog>
     <dialog id="song" aria-labelledby="song-title">
       <div class="song-header">
         <div class="row">
           <h2 id="song-title"></h2>
-          <button class="plain" id="close-song" aria-label="Закрыть"><i data-icon="X"></i></button>
+          <button class="plain" id="close-song" data-label="close"><i data-icon="X"></i></button>
         </div>
         <div id="song-actions" hidden>
-          <button id="translate-song"><i data-icon="Languages"></i><span>Перевести на русский</span></button>
-          <button id="copy-song"><i data-icon="Copy"></i><span>Скопировать</span></button>
+          <button id="translate-song"><i data-icon="Languages"></i><span data-text="translate"></span></button>
+          <button id="copy-song"><i data-icon="Copy"></i><span data-text="copy"></span></button>
         </div>
         <p id="song-status" role="status"></p>
       </div>

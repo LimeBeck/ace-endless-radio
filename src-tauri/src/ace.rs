@@ -453,7 +453,7 @@ fn produce(ace: &Ace, state: &Shared, mut track: Track, replay: bool, epoch: u64
     if !replay {
         let settings = {
             let mut r = state.lock().unwrap();
-            if r.epoch != epoch || r.closing || !r.playing {
+            if !r.can_prepare(epoch) {
                 return Ok(());
             }
             r.phase = if track.vocal.is_some() {
@@ -463,15 +463,12 @@ fn produce(ace: &Ace, state: &Shared, mut track: Track, replay: bool, epoch: u64
             };
             r.profile.vocals.clone()
         };
-        let cancelled = || {
-            let r = state.lock().unwrap();
-            r.epoch != epoch || r.closing || !r.playing
-        };
+        let cancelled = || !state.lock().unwrap().can_prepare(epoch);
         let mut lyrics = String::new();
         if track.vocal.is_some() {
             let result = crate::lyrics::write_song(&track, &settings.model, cancelled);
             let mut r = state.lock().unwrap();
-            if r.epoch != epoch || r.closing || !r.playing {
+            if !r.can_prepare(epoch) {
                 return Ok(());
             }
             match result {
@@ -492,7 +489,7 @@ fn produce(ace: &Ace, state: &Shared, mut track: Track, replay: bool, epoch: u64
         let result = crate::lyrics::write_music(&track, &context, &settings.model, cancelled);
         let caption = {
             let mut r = state.lock().unwrap();
-            if r.epoch != epoch || r.closing || !r.playing {
+            if !r.can_prepare(epoch) {
                 return Ok(());
             }
             r.phase = "request";
@@ -567,7 +564,7 @@ pub fn run(state: Shared) {
             if r.closing {
                 break;
             }
-            (r.playing && r.next.is_none(), r.epoch)
+            (r.wants_track(), r.epoch)
         };
         if epoch != last_epoch {
             last_epoch = epoch;
@@ -629,7 +626,7 @@ pub fn run(state: Shared) {
         clean(&ace, &state);
         let (track, replay) = {
             let mut r = state.lock().unwrap();
-            if r.epoch != epoch || !r.playing || r.closing {
+            if !r.can_prepare(epoch) {
                 continue;
             }
             r.error.clear();
@@ -821,7 +818,7 @@ mod tests {
         let ace = Ace::new();
         assert_eq!(ace.info().unwrap()["readiness"], "ready");
         let state = Shared::default();
-        state.lock().unwrap().playing = true;
+        state.lock().unwrap().toggle();
         state.lock().unwrap().profile.vocals.mode = mode;
         let t = state.lock().unwrap().profile.generate(&mut rand::rng());
         produce(&ace, &state, t, false, 0).unwrap();

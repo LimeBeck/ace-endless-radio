@@ -12,6 +12,7 @@ export type Track = {
 export type Snapshot = {
   tune: Tune
   playing: boolean
+  paused: boolean
   online: boolean
   error: string
   phase: string
@@ -46,14 +47,18 @@ const phaseText: Record<string, string> = {
   ready: 'Включаем эфир',
 }
 
-// Selection is the requested programme. The player follows the audible clip
-// until the mixer actually promotes its successor, including while paused.
+// During a live transition the old clip is still audible. A silent retune
+// clears it immediately and shows the selected station while it buffers.
 export function onAir(s: Snapshot, selectedWave: string, selectedMood: string) {
   const { current, playing, phase } = s
   const stationId = current?.tune.wave ?? s.tune.wave
   const stage = phaseText[phase] ?? phaseText.request
   if (!current) {
-    const buffer = playing && s.buffered > 0 ? 'Буферизация · ' + Math.floor(s.buffered) + ' с' : ''
+    const buffer = (playing || s.paused) && s.buffered > 0 ? 'Буферизация · ' + Math.floor(s.buffered) + ' с' : ''
+    if (s.paused) {
+      const caption = s.ready && s.pending ? 'Готово · ' + s.pending.title : buffer || stage
+      return { stationId, air: 'На паузе', caption, target: '' }
+    }
     return { stationId, air: playing ? stage : 'Моя волна', caption: buffer, target: '' }
   }
 
@@ -63,7 +68,7 @@ export function onAir(s: Snapshot, selectedWave: string, selectedMood: string) {
   else if (current.tune.mood !== s.tune.mood) target = 'Настроение · ' + selectedMood
 
   let caption = ''
-  if (playing) {
+  if (playing || s.paused) {
     if (s.ready && s.pending) caption = target ? s.pending.title : 'Далее · ' + s.pending.title
     else if (['queued', 'retry', 'starting', 'warming', 'lyrics', 'arranging', 'replay'].includes(phase)) {
       caption = stage

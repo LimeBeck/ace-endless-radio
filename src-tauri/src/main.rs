@@ -23,37 +23,48 @@ use tauri::{Manager, State};
 #[serde(tag = "type", rename_all = "camelCase")]
 enum Action {
     Toggle,
-    Tune { tune: Tune },
+    Tune {
+        tune: Tune,
+        #[serde(default)]
+        start: bool,
+    },
     Skip,
-    Replay { id: String },
-    Like { id: String },
-    Volume { value: u8 },
-    Personal { value: bool },
-    Vocals { value: Vocals },
-    Animations { value: bool },
-    Covers { value: bool },
-    Fade { value: u8 },
+    Replay {
+        id: String,
+    },
+    Like {
+        id: String,
+    },
+    Volume {
+        value: u8,
+    },
+    Personal {
+        value: bool,
+    },
+    Vocals {
+        value: Vocals,
+    },
+    Animations {
+        value: bool,
+    },
+    Covers {
+        value: bool,
+    },
+    Fade {
+        value: u8,
+    },
 }
 
 #[tauri::command]
 fn control(state: State<'_, Shared>, action: Action) -> Result<(), String> {
     let mut r = state.lock().unwrap();
     match action {
-        Action::Toggle => {
-            r.playing = !r.playing;
-            r.audio_error.clear();
-        }
-        Action::Tune { tune } => {
-            if r.profile.tune != tune {
-                r.tune(tune, None)?;
-            }
-        }
+        Action::Toggle => r.toggle(),
+        Action::Tune { tune, start } => r.select(tune, start)?,
         Action::Skip => r.skip(),
         Action::Replay { id } => {
             let track = r.profile.find(&id).ok_or("Нет такой записи")?.clone();
-            r.tune(track.tune.clone(), Some(track))?;
-            r.playing = true;
-            r.audio_error.clear();
+            r.replay_track(track)?;
         }
         Action::Like { id } => r.profile.like(&id)?,
         Action::Volume { value } => r.profile.volume = value.min(100),
@@ -63,7 +74,7 @@ fn control(state: State<'_, Shared>, action: Action) -> Result<(), String> {
         Action::Covers { value } => r.profile.covers = Some(value),
         Action::Fade { value } => r.profile.fade = value.clamp(1, 10),
     }
-    if !r.playing || r.profile.volume == 0 || r.profile.animations == Some(false) {
+    if !r.playing() || r.profile.volume == 0 || r.profile.animations == Some(false) {
         r.meter.reset();
     }
     r.dirty = true;
@@ -73,7 +84,7 @@ fn control(state: State<'_, Shared>, action: Action) -> Result<(), String> {
 #[tauri::command]
 fn levels(state: State<'_, Shared>) -> meter::Levels {
     let mut r = state.lock().unwrap();
-    if r.playing
+    if r.playing()
         && r.current.is_some()
         && r.profile.volume > 0
         && r.profile.animations != Some(false)
@@ -98,7 +109,7 @@ fn snapshot(state: State<'_, Shared>) -> Value {
         &r.error
     };
     json!({
-        "playing":r.playing,"online":r.online,"phase":r.phase,"error":message,
+        "playing":r.playing(),"paused":r.paused(),"online":r.online,"phase":r.phase,"error":message,
         "volume":p.volume,"fade":p.fade,"personal":p.personal,"tune":p.tune,
         "animations": p.animations, "covers": p.covers, "vocals":p.vocals,
         "likes":p.likes,"history":p.history,

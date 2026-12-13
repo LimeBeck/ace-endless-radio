@@ -27,6 +27,11 @@ export function musicPulse() {
   return beat
 }
 
+// The CRT on the 2000s cover uses the same smoothed levels as the player.
+export function musicBand(fraction: number) {
+  if (active && bands.length) return bands[Math.round(fraction * (bands.length - 1))]
+}
+
 function draw(now: number) {
   // Limit IPC to one small request at a time; interpolate at the display rate.
   if (!pending && now - lastRead >= 32) {

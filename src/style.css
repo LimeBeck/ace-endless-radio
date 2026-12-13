@@ -205,7 +205,9 @@ main {
   object-fit: cover;
   display: none;
 }
-.animated-covers .scene {
+.animated-covers .hero .scene,
+.animated-covers .entry:hover .scene,
+.animated-covers #waves button:hover .scene {
   display: block;
 }
 .hero .scene {
@@ -624,6 +626,7 @@ h2 {
   padding: 16px 0 12px;
 }
 #waves button {
+  container-type: inline-size;
   align-self: start;
   scroll-margin-block: 8px;
   overflow-wrap: anywhere;
@@ -648,10 +651,10 @@ h2 {
   width: 100%;
   height: 100%;
   position: absolute;
-  transition: transform 0.35s;
-}
-#waves [data-wave='citypop'] :is(img, .scene) {
   object-position: 87% center;
+}
+#waves :is([data-wave='jazz'], [data-wave='forest'], [data-wave='sea']) :is(img, .scene) {
+  object-position: center;
 }
 #waves [data-wave='doomer'] :is(img, .scene),
 #waves [data-wave='city'] :is(img, .scene),
@@ -662,9 +665,6 @@ h2 {
 #waves [data-wave='space'] :is(img, .scene),
 #waves [data-wave='road'] :is(img, .scene) {
   object-position: 72% center;
-}
-#waves button:hover .pic :is(img, .scene) {
-  transform: scale(1.06);
 }
 .pic:after {
   content: '';
@@ -706,6 +706,7 @@ h2 {
 }
 #waves b {
   margin: 12px 0 3px;
+  font-size: clamp(15px, 8.5cqi, 17px);
 }
 #waves button[aria-pressed='true'] b,
 .entry.active b {
@@ -721,6 +722,9 @@ h2 {
   font-size: 14px;
   color: var(--muted);
   white-space: nowrap;
+}
+#waves button > span {
+  font-size: clamp(12px, 6.8cqi, 14px);
 }
 #list {
   margin-top: 14px;

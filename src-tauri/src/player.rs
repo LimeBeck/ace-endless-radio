@@ -73,6 +73,15 @@ struct Fade {
     offset: usize,
 }
 
+// Idle is a cold launch. Paused still owns one slot for a prepared track.
+#[derive(Default, Clone, Copy, PartialEq, Eq)]
+pub enum Playback {
+    #[default]
+    Idle,
+    Playing,
+    Paused,
+}
+
 #[derive(Default)]
 pub struct Radio {
     pub profile: Profile,
@@ -81,7 +90,7 @@ pub struct Radio {
     pub next: Option<Clip>,
     pub replay: Option<Track>,
     pub saving: HashSet<String>,
-    pub playing: bool,
+    playback: Playback,
     pub change: bool,
     pub epoch: u64,
     pub online: bool,
@@ -97,6 +106,62 @@ pub struct Radio {
 }
 
 impl Radio {
+    pub fn playing(&self) -> bool {
+        self.playback == Playback::Playing
+    }
+
+    pub fn paused(&self) -> bool {
+        self.playback == Playback::Paused
+    }
+
+    pub fn wants_track(&self) -> bool {
+        self.playback != Playback::Idle && self.next.is_none() && !self.closing
+    }
+
+    pub fn can_prepare(&self, epoch: u64) -> bool {
+        self.epoch == epoch && self.wants_track()
+    }
+
+    fn play(&mut self) {
+        self.playback = Playback::Playing;
+        self.audio_error.clear();
+    }
+
+    pub fn toggle(&mut self) {
+        if self.playing() {
+            self.playback = Playback::Paused;
+            if self.change {
+                self.clear_outgoing();
+            }
+        } else {
+            self.play();
+        }
+    }
+
+    // A silent station change has no outgoing audio to resume or crossfade.
+    fn clear_outgoing(&mut self) {
+        self.current = None;
+        self.fade = None;
+        self.looping = false;
+        self.level = 0.;
+    }
+
+    pub fn select(&mut self, tune: Tune, start_if_idle: bool) -> Result<(), String> {
+        if self.profile.tune != tune {
+            self.tune(tune, None)?;
+        }
+        if start_if_idle && self.playback == Playback::Idle {
+            self.play();
+        }
+        Ok(())
+    }
+
+    pub fn replay_track(&mut self, track: Track) -> Result<(), String> {
+        self.tune(track.tune.clone(), Some(track))?;
+        self.play();
+        Ok(())
+    }
+
     pub fn set_vocals(&mut self, vocals: Vocals) {
         if self.profile.vocals == vocals {
             return;
@@ -119,9 +184,12 @@ impl Radio {
         self.profile.vocals = vocals;
     }
 
-    pub fn tune(&mut self, tune: Tune, replay: Option<Track>) -> Result<(), String> {
+    fn tune(&mut self, tune: Tune, replay: Option<Track>) -> Result<(), String> {
         if !tune.valid() {
             return Err("Неизвестная волна или настроение".into());
+        }
+        if self.paused() {
+            self.clear_outgoing();
         }
         self.profile.tune = tune;
         self.dirty = true;
@@ -135,11 +203,14 @@ impl Radio {
     }
 
     pub fn skip(&mut self) {
-        if !self.playing && self.current.is_none() {
+        if self.current.is_none() {
             return;
         }
+        if self.paused() {
+            self.clear_outgoing();
+        }
         self.change = true;
-        self.playing = true;
+        self.play();
         if self.next.is_none() && self.replay.is_some() {
             self.epoch += 1;
             self.replay = None;
@@ -179,7 +250,7 @@ impl Radio {
     // Called in 10 ms stereo blocks by rodio, independent of the webview's frame rate.
     fn render(&mut self, block: &mut [f32]) {
         block.fill(0.0);
-        if !self.playing {
+        if !self.playing() {
             self.meter.reset();
             return;
         }
@@ -274,7 +345,7 @@ pub fn audio_thread(state: Shared) {
     loop {
         let (playing, closing) = {
             let r = state.lock().unwrap();
-            (r.playing, r.closing)
+            (r.playing(), r.closing)
         };
         if closing {
             break;
@@ -295,7 +366,7 @@ pub fn audio_thread(state: Shared) {
                     r.audio_error = format!(
                         "Не удалось открыть аудиовыход. Проверьте устройство и нажмите Play. ({e})"
                     );
-                    r.playing = false;
+                    r.playback = Playback::Paused;
                 }
             }
         } else if !playing {
@@ -322,7 +393,7 @@ mod tests {
         let mut radio = Radio {
             current: Some(clip("on air", 0.5)),
             phase: "arranging",
-            playing: true,
+            playback: Playback::Playing,
             ..Default::default()
         };
         radio.set_vocals(Vocals {
@@ -331,7 +402,7 @@ mod tests {
         });
         assert_eq!(radio.epoch, 1);
         assert_eq!(radio.phase, "waiting");
-        assert!(radio.playing);
+        assert!(radio.playing());
         assert_eq!(radio.current.unwrap().track.id, "on air");
     }
 
@@ -340,7 +411,7 @@ mod tests {
         let mut radio = Radio {
             current: Some(clip("playing", 0.5)),
             next: Some(clip("queued", 0.3)),
-            playing: true,
+            playback: Playback::Playing,
             ..Default::default()
         };
         let always = Vocals {
@@ -349,7 +420,7 @@ mod tests {
         };
         radio.set_vocals(always.clone());
         assert_eq!(radio.current.as_ref().unwrap().track.id, "playing");
-        assert!(radio.playing && radio.next.is_none());
+        assert!(radio.playing() && radio.next.is_none());
         assert_eq!(radio.epoch, 1);
         radio.phase = "lyrics";
         radio.set_vocals(Vocals::default());
@@ -376,9 +447,115 @@ mod tests {
     }
 
     #[test]
+    fn pause_keeps_one_preparation_slot_even_before_the_first_audio() {
+        let mut r = Radio::default();
+        let mut tune = r.profile.tune.clone();
+        tune.mood = "focus".into();
+        r.select(tune.clone(), false).unwrap();
+        assert!(!r.wants_track());
+        r.select(tune.clone(), true).unwrap();
+        let epoch = r.epoch;
+        assert!(r.playing() && r.can_prepare(epoch));
+        r.toggle();
+        assert!(r.paused() && r.can_prepare(epoch));
+        r.next = Some(clip("first", 0.25));
+        r.select(tune, true).unwrap();
+        let mut block = [1.; HZ / 100];
+        r.render(&mut block);
+        assert!(r.paused() && !r.wants_track());
+        assert_eq!(r.epoch, epoch);
+        assert!(block.iter().all(|&x| x == 0.));
+        assert!(r.profile.history.is_empty());
+        r.toggle();
+        r.render(&mut block);
+        assert_eq!(r.current.as_ref().unwrap().track.id, "first");
+        r.toggle();
+        assert!(r.can_prepare(epoch));
+        r.next = Some(clip("second", -0.25));
+        assert!(!r.wants_track());
+        r.render(&mut block);
+        assert_eq!(r.current.as_ref().unwrap().pos, block.len());
+        assert_eq!(r.next.as_ref().unwrap().pos, 0);
+        assert_eq!(r.profile.history.len(), 1);
+    }
+
+    #[test]
+    fn silent_retune_never_plays_the_old_station_even_if_resumed_early() {
+        for resume_early in [true, false] {
+            let mut r = Radio {
+                playback: Playback::Playing,
+                current: Some(clip("old", 0.8)),
+                next: Some(clip("stale", 0.4)),
+                ..Default::default()
+            };
+            // Keep the five-second fixture outside the automatic crossfade.
+            r.profile.fade = 1;
+            let mut block = [0.; HZ / 100];
+            r.render(&mut block);
+            assert_eq!(r.current.as_ref().unwrap().track.id, "old");
+            r.toggle();
+            let old_epoch = r.epoch;
+            let tune = Tune {
+                wave: "edo".into(),
+                mood: "dream".into(),
+            };
+            r.select(tune.clone(), true).unwrap();
+            assert!(r.paused() && r.current.is_none() && r.next.is_none());
+            assert!(!r.can_prepare(old_epoch) && r.can_prepare(r.epoch));
+            if resume_early {
+                r.toggle();
+                r.render(&mut block);
+                assert!(block.iter().all(|&x| x == 0.));
+            }
+            let mut fresh = clip("new", -0.5);
+            fresh.track.tune = tune;
+            r.next = Some(fresh);
+            if !resume_early {
+                r.render(&mut block);
+                assert!(block.iter().all(|&x| x == 0.));
+                assert!(r.profile.history.is_empty());
+                r.toggle();
+            }
+            r.render(&mut block);
+            assert!(block.iter().all(|&x| x < 0.));
+            assert_eq!(r.current.as_ref().unwrap().track.id, "new");
+            assert!(r.fade.is_none());
+        }
+    }
+
+    #[test]
+    fn pausing_a_live_switch_leaves_the_selected_track_queued() {
+        let mut r = Radio {
+            playback: Playback::Playing,
+            current: Some(clip("old", 0.5)),
+            ..Default::default()
+        };
+        r.select(
+            Tune {
+                wave: "disco".into(),
+                mood: "dream".into(),
+            },
+            true,
+        )
+        .unwrap();
+        let epoch = r.epoch;
+        let mut block = [0.; HZ / 100];
+        r.render(&mut block);
+        assert!(block.iter().all(|&x| x > 0.));
+        r.toggle();
+        assert!(r.paused() && r.can_prepare(epoch));
+        r.next = Some(clip("disco", -0.25));
+        r.render(&mut block);
+        assert!(block.iter().all(|&x| x == 0.));
+        r.toggle();
+        r.render(&mut block);
+        assert!(block.iter().all(|&x| x < 0.));
+    }
+
+    #[test]
     fn advance_fade_and_pause() {
         let mut r = Radio {
-            playing: true,
+            playback: Playback::Playing,
             next: Some(clip("a", 0.5)),
             ..Default::default()
         };
@@ -386,11 +563,11 @@ mod tests {
         let mut block = [0.; HZ / 100];
         r.render(&mut block);
         r.next = Some(clip("b", -0.5));
-        r.playing = false;
+        r.toggle();
         r.render(&mut block);
         assert!(block.iter().all(|&x| x == 0.));
         assert_eq!(r.current.as_ref().unwrap().pos, block.len());
-        r.playing = true;
+        r.toggle();
         for _ in 0..400 {
             r.render(&mut block)
         }
@@ -406,7 +583,7 @@ mod tests {
     #[test]
     fn no_silence_during_stall_and_tuning_drops_stale_queue() {
         let mut r = Radio {
-            playing: true,
+            playback: Playback::Playing,
             current: Some(clip("a", 0.5)),
             next: Some(clip("b", 0.3)),
             ..Default::default()

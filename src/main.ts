@@ -83,6 +83,7 @@ let lastVolume = 65
 let s: Snapshot = {
   tune: { wave: 'city', mood: 'dream' },
   playing: false,
+  paused: false,
   online: false,
   error: '',
   phase: '',
@@ -117,7 +118,7 @@ $('#waves').innerHTML = waves
   .map(
     (w) =>
       `<button data-wave="${w.id}">
-    <div class="pic"><img src="/art/${w.id}.webp" data-art="${w.id}" alt="" draggable="false" />
+    <div class="pic"><img src="/art/${w.id}.webp" data-art="${w.id}" alt="" draggable="false" loading="lazy" />
     <canvas class="scene" aria-hidden="true"></canvas>
     <span class="badge">${icon(Check)}</span></div>
     <b>${w.name}</b><span>${w.genre}</span>
@@ -264,7 +265,7 @@ function library() {
       item.className = active ? 'entry active' : 'entry'
       const w = wave(t.tune.wave)
       item.innerHTML = `<button class="replay">
-      <span class="preview"><img src="/art/${w.id}.webp" data-art="${w.id}" alt=""/>
+      <span class="preview"><img src="/art/${w.id}.webp" data-art="${w.id}" alt="" loading="lazy"/>
       <canvas class="scene" aria-hidden="true"></canvas></span>${icon(active && s.playing ? Pause : Play)}
       <span><b></b><small>${w.name} · ${mood(t.tune.mood).name} · ${t.bpm} BPM${t.vocal ? ' · Вокал' : ''}</small></span>
     </button><button class="plain save-track"></button>
@@ -291,7 +292,7 @@ function render() {
   online.classList.toggle('online', s.online)
   online.title = s.online
     ? 'Локальный сервис ACE Music подключён'
-    : s.playing ? 'ACE Music не готов' : 'Для запуска ACE Music включите радио'
+    : s.playing || s.paused ? 'ACE Music не готов' : 'Для запуска ACE Music включите радио'
   online.setAttribute('aria-label', s.online ? 'ACE Music подключён' : 'ACE Music не готов')
   show($('#status'), s.online ? 'Подключён' : 'Нет связи')
   const art = $<HTMLImageElement>('#art')
@@ -309,14 +310,15 @@ function render() {
     show($('#details'), current.bpm + ' BPM' + (current.personal ? '  ·  По вашим лайкам' : ''))
   } else show($('#details'), station.genre)
   const btn = $('#play')
-  const action = starting ? 'Приостановить запуск радио' : s.playing ? 'Пауза' : 'Включить радио'
+  const action = s.playing ? 'Пауза' : s.paused ? 'Продолжить воспроизведение' : 'Включить радио'
   setIcon(btn, action, s.playing ? Pause : Play, action + ' (Пробел)')
   setIcon($('#dock-play'), action, s.playing ? Pause : Play)
   show($('#back-to-player b'), station.name)
   showError(s.error, starting ? 'Ждём эфир' : current ? air : '')
   if (!s.error) {
     const transition = current && s.playing && (target || s.changing)
-    show(dockStatus, transition ? [target, caption].filter(Boolean).join(' · ') : air)
+    const status = transition ? [target, caption] : s.paused ? [air, caption] : [air]
+    show(dockStatus, status.filter(Boolean).join(' · '))
   }
   btn.classList.toggle('loading', starting)
   $('.hero').classList.toggle('live', s.playing)
@@ -327,7 +329,7 @@ function render() {
   heart.setAttribute('aria-label', heart.title)
   saveButton($('#save-track'), current)
   $<HTMLButtonElement>('#skip').disabled = !current
-  $('.track').hidden = !current && !starting
+  $('.track').hidden = !current && !starting && !s.paused
   $('#progress').hidden = !current
   show($('#time'), clock(s.position))
   show($('#duration'), s.duration ? clock(s.duration) : '–:––')
@@ -358,7 +360,7 @@ function render() {
     const selected = s.tune.wave === el.dataset.wave
     el.setAttribute('aria-pressed', String(selected))
     if (selected) {
-      const waiting = starting || !!target
+      const waiting = starting || !!target || (s.paused && !current && !s.ready)
       const badge = el.querySelector<HTMLElement>('.badge')!
       const state = waiting ? 'waiting' : !current ? 'selected' : s.playing ? 'live' : 'paused'
       if (badge.dataset.state !== state) {
@@ -456,10 +458,7 @@ for (const b of document.querySelectorAll<HTMLButtonElement>('button[data-mood]'
   b.onclick = () => send({ type: 'tune', tune: { ...s.tune, mood: b.dataset.mood } })
 }
 for (const b of document.querySelectorAll<HTMLButtonElement>('button[data-wave]')) {
-  b.onclick = async () => {
-    const tuned = await send({ type: 'tune', tune: { ...s.tune, wave: b.dataset.wave } })
-    if (tuned && !s.playing) await send({ type: 'toggle' })
-  }
+  b.onclick = () => send({ type: 'tune', tune: { ...s.tune, wave: b.dataset.wave }, start: true })
 }
 for (const b of document.querySelectorAll<HTMLButtonElement>('nav button')) {
   b.onclick = () => {

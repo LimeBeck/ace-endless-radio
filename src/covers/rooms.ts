@@ -1,30 +1,4 @@
-import { type Scene, type Pen, cos, sin, tau, fract, wave, rand, soft, oval } from './paint'
-
-function motes(c: Pen, t: number, x: number, y: number, w: number, h: number, color: string) {
-  for (let i = 0; i < 68; i++) {
-    const phase = rand(i + 49)
-    const u = fract(rand(i) + t * (0.043 + 0.08 * phase))
-    const px = x + w * rand(i + 90) + 12 * sin(t + 32 * phase)
-    const py = y + h * (1 - u)
-    const r = 0.5 + phase * 1.6
-    c.globalAlpha = 0.87 * sin(Math.PI * u) * (0.48 + 0.52 * wave(i + t * 2))
-    if (i % 4 === 0) soft(c, px, py, 4 * r, 4 * r, color, 0.55)
-    oval(c, px, py, r, r, color)
-  }
-  c.globalAlpha = 1
-}
-
-// A rising, widening column of steam carried to the left by a light draft.
-function steam(c: Pen, t: number) {
-  for (let strand = 0; strand < 4; strand++) {
-    for (let i = 0; i < 24; i++) {
-      const v = fract(i / 24 + 0.33 * t)
-      const x = 422 - 18 * v + 8 * sin(v * 11 - t * 3 + strand * 0.43) + strand * 2
-      const y = 266 - 92 * v
-      soft(c, x, y, 3 + v * 12, 7 + v * 7, '#fff9e0', 0.12 * (1 - v) ** 1.4)
-    }
-  }
-}
+import { type Scene, type Pen, cos, sin, tau, fract, wave, rand, soft, oval, motes, steam } from './paint'
 
 function record(c: Pen, t: number) {
   c.save()
@@ -117,7 +91,7 @@ function catTail(c: Pen, t: number, alert: number) {
 
 export const morning: Scene = (c, t, beat, _, [quiet, garden, breeze]) => {
   record(c, t)
-  steam(c, t)
+  steam(c, t, 422, 266)
   catTail(c, t, garden + breeze * 0.55)
   soft(c, 511, 146, 160, 170, '#ffe497', 0.09 + 0.09 * wave(t * 1.5) + 0.21 * quiet)
   soft(c, 146, 101, 79, 80, '#ffb432', 0.19 + 0.21 * beat)

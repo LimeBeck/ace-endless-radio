@@ -89,6 +89,168 @@
       "bpm": 118, "instruments": ["slide guitar", "chorused guitar", "electric piano", "overdriven electric guitar"],
       "rhythms": ["driving rock backbeat", "half-time drums", "blues shuffle", "syncopated bassline"],
       "titles": ["Магистраль", "Сквозь пустыню", "Поворот", "На запад", "Пыль и ветер", "Попутчик", "До рассвета", "За чертой"]
+    },
+    {
+      "id": "dacha", "name": "Советская дача", "genre": "Эстрада · ВИА",
+      "atmosphere": "душевная теплота, застенчивость и светлая ностальгия",
+      "languages": ["Russian"],
+      "sound": "1970s Soviet estrada and VIA pop, warm reel-to-reel recording of a live electric band with lyrical melodies, playful brass answers, sweeping strings and bright close harmonies",
+      "bpm": 102, "instruments": ["clean twangy electric guitar", "Soviet electric organ", "lyrical trumpet", "accordion countermelody", "electric piano"],
+      "rhythms": ["bouncy melodic bass and tambourine", "gentle ballroom waltz", "syncopated Soviet disco groove", "laid-back live snare backbeat"],
+      "titles": ["Шесть соток", "Чай с вареньем", "Субботний поезд", "Ситцевая скатерть", "Смородина", "Лето на плёнке", "После грозы", "У калитки"]
+    },
+    {
+      "id": "edo", "name": "Эпоха Эдо", "genre": "Кото · Сякухати",
+      "atmosphere": "сдержанная красота, мимолётность и глубокое спокойствие",
+      "languages": ["Japanese"],
+      "sound": "Traditional Edo-period Japanese chamber music, acoustic sankyoku textures with plucked silk strings, breathy bamboo tones, asymmetric phrases, pitch bends and spacious pauses",
+      "bpm": 78, "instruments": ["koto string bends", "shakuhachi bamboo flute", "percussive shamisen", "bowed kokyu"],
+      "rhythms": ["sparse plucked responses", "free breathing rubato", "interlocking plucked patterns", "measured hand drum accents"],
+      "titles": ["Весенняя луна", "Отражение моста", "Веер из Киото", "Шаги по гравию", "Тушь на шёлке", "Сад камней", "Сумерки над Сумидой", "Три струны"]
+    },
+    {
+      "id": "tavern", "name": "Таверна", "genre": "Medieval · Fantasy folk",
+      "atmosphere": "дружеское тепло, озорство и дух приключений",
+      "languages": ["Russian", "English"],
+      "sound": "Medieval fantasy tavern folk, intimate acoustic ensemble with ringing drones, modal dance tunes traded between strings and woodwinds in a resonant timber room",
+      "bpm": 107, "instruments": ["Renaissance lute", "hurdy-gurdy", "nimble fiddle", "wooden recorder", "hammered dulcimer"],
+      "rhythms": ["rolling six-eight jig", "stomping frame drum and handclaps", "lilting triple-time dance", "brisk duple reel"],
+      "titles": ["У очага", "Лисья тропа", "Серебряный грош", "Пляска мельника", "Старая лютня", "Легенда о переправе", "Последняя кружка", "Удача менестреля"]
+    },
+    {
+      "id": "vapor", "name": "Vaporwave", "genre": "Mallsoft · Future funk",
+      "atmosphere": "смутная тоска по прошлому, невесомость и ирония",
+      "languages": ["English", "Japanese"],
+      "sound": "Vaporwave with mallsoft and future funk, original slowed-down smooth jazz phrases, woozy pitch drift, glossy FM chords and spacious atrium echoes",
+      "bpm": 91, "instruments": ["warped electric piano", "hazy alto sax", "glassy digital bells", "slap bass through a tape delay"],
+      "rhythms": ["chopped disco loop", "dragging gated snare", "sidechained funk bounce", "lazy swung drum machine"],
+      "titles": ["Линия горизонта", "Пустой эскалатор", "Пальмы из пластика", "Автоповтор", "Зеркальный этаж", "Потерянный канал", "Видеосалон", "Вечное воскресенье"]
+    },
+    {
+      "id": "noughties", "name": "Нулевые", "genre": "Поп-панк · Русский рок",
+      "atmosphere": "юношеский максимализм, дерзость и ранимость",
+      "languages": ["Russian"],
+      "sound": "Early 2000s Russian pop punk and alternative rock, crunchy doubled guitars, catchy melodic bass runs, punchy live drums and a huge singable hook with loud-quiet contrast",
+      "bpm": 144, "instruments": ["palm-muted electric guitar", "bright octave guitar lead", "picked bass with overdrive", "clean arpeggios breaking into power chords"],
+      "rhythms": ["fast skate punk beat", "half-time snare breakdown", "driving pop-rock backbeat", "stop-start syncopated riff"],
+      "titles": ["Двести SMS", "Кеды на проводах", "Пятый урок", "Демо на болванке", "Пока все спят", "Гудки модема", "Автоответчик", "После выпускного"]
+    },
+    {
+      "id": "bristol", "name": "Бристоль 90-х", "genre": "Trip-hop · Downtempo",
+      "atmosphere": "настороженность, притяжение и уязвимость",
+      "languages": ["English"],
+      "sound": "1990s Bristol trip-hop, deep dub bass under grainy sampled-sounding live drums, noir string fragments, tape delays and intimate negative space",
+      "bpm": 84, "instruments": ["muted trumpet", "dusty Rhodes", "tremolo guitar", "bowed double bass", "detuned string sample"],
+      "rhythms": ["lurching chopped break", "dragging kick and rimshot loop", "sparse dub pulse", "swung hi-hat against a heavy snare"],
+      "titles": ["Сырой асфальт", "Портовый кран", "На другом берегу", "Под мостом", "Короткие волны", "Слепая зона", "Ржавчина", "Соль на стекле"]
+    },
+    {
+      "id": "library", "name": "Магическая библиотека", "genre": "Dark academia · Неоклассика",
+      "atmosphere": "любопытство, благоговение и ощущение тайны",
+      "languages": ["English", "French"],
+      "sound": "Dark academia chamber music, mysterious neoclassical counterpoint, antique keyboard timbres entwined with a small string ensemble in a long reverberant hall",
+      "bpm": 82, "instruments": ["celesta", "harpsichord", "bass clarinet", "pizzicato strings", "solo viola"],
+      "rhythms": ["ticking ostinato", "hushed minor-key waltz", "slow rolling arpeggios", "staggered canonic entrances"],
+      "titles": ["Между строк", "Чернила и воск", "Запретная полка", "Письмо на полях", "Лунный атлас", "Ключ от архива", "Читальный зал", "Седьмой том"]
+    },
+    {
+      "id": "cyberpunk", "name": "Киберпанк 2099", "genre": "Darksynth · Industrial",
+      "atmosphere": "напряжение, непокорность и холодная решимость",
+      "languages": ["English", "Japanese", "Russian"],
+      "sound": "Cyberpunk industrial darksynth, snarling distorted bass synths, cold mechanical percussion, abrasive digital glitches and wide cinematic tension builds",
+      "bpm": 128, "instruments": ["distorted saw bass", "metallic FM lead", "bitcrushed guitar", "resonant modular synth sequence"],
+      "rhythms": ["pounding industrial kick", "stuttering electro breaks", "syncopated machine hits", "gated half-time stomp"],
+      "titles": ["Нулевой сектор", "Красный протокол", "Выше крыш", "Перегрузка", "Цифровой след", "Зеркало памяти", "Код доступа", "Город под током"]
+    },
+    {
+      "id": "garage", "name": "Гараж", "genre": "Garage rock · Grunge",
+      "atmosphere": "непричёсанная энергия, раздражение и свобода",
+      "languages": ["English", "Russian"],
+      "sound": "Raw garage rock and grunge, live rehearsal room bleed, scuzzy fuzz riffs clashing with a loose bass line, explosive drums and squeals of amp feedback",
+      "bpm": 126, "instruments": ["fuzz guitar", "overdriven short-scale bass", "dirty garage organ", "detuned power chords"],
+      "rhythms": ["stomping kick and snare", "ragged shuffle", "driving straight eighths", "sludgy half-time groove"],
+      "titles": ["Удлинитель", "До красной черты", "Битая лампа", "Без соседей", "Три аккорда", "Обратная связь", "Шум в проводах", "Первый дубль"]
+    },
+    {
+      "id": "velvet", "name": "Чёрный бархат", "genre": "Gothic rock · Darkwave",
+      "atmosphere": "томление, мрачное изящество и роковое влечение",
+      "languages": ["English", "German", "Russian"],
+      "sound": "Gothic rock and ethereal darkwave, sweeping minor-key melodies above a deep melodic bass, spectral pads and chiming guitars drenched in cathedral reverb",
+      "bpm": 112, "instruments": ["flanged twelve-string guitar", "bowed cello", "pipe organ", "icy string synth"],
+      "rhythms": ["rolling floor toms", "slow stately waltz", "cold drum machine march", "galloping picked bass pulse"],
+      "titles": ["Чёрная роза", "Полночная месса", "Витражи", "Затмение", "Письма в трауре", "Лунный сад", "Отзвук колокола", "Вечный октябрь"]
+    },
+    {
+      "id": "cabaret", "name": "Красный бар", "genre": "Electro swing · Cabaret",
+      "atmosphere": "азарт, кокетство и театральность",
+      "languages": ["English", "French"],
+      "sound": "Electro swing cabaret, jaunty vintage hot jazz riffs over a modern dance beat, short brass calls, crackly gramophone breaks and a bouncing bass",
+      "bpm": 121, "instruments": ["growling muted trumpet", "stride piano", "gypsy jazz guitar", "swooping clarinet"],
+      "rhythms": ["swung house kick", "Charleston syncopation", "walking bass and brushed snare", "offbeat horn stabs and claps"],
+      "titles": ["Золотая бахрома", "Перья и блёстки", "Купе шампанского", "Под красным абажуром", "Танец с тростью", "После антракта", "Фокус с монетой", "До закрытия"]
+    },
+    {
+      "id": "vinyl", "name": "Пыльная пластинка", "genre": "Boom bap · Jazz rap",
+      "atmosphere": "уверенность, наблюдательность и спокойная ирония",
+      "languages": ["Russian", "English", "French"],
+      "sound": "Old-school boom bap and jazz rap, dusty chopped jazz phrases over hard sampled drums, warm mono bass and turntable cuts, spacious pockets for rhythmic flow",
+      "bpm": 93, "instruments": ["chopped jazz piano", "upright bass", "muted horn riff", "vibraphone loop", "turntable scratches"],
+      "rhythms": ["head-nodding MPC swing", "snappy chopped drum break", "laid-back kick behind the beat", "syncopated hi-hat and dry cracking snare"],
+      "titles": ["Треск иглы", "Сэмпл с чердака", "Квартал за кварталом", "Второй куплет", "Редкий тираж", "На повторе", "Срез частот", "Почерк"]
+    },
+    {
+      "id": "adrenaline", "name": "Адреналин", "genre": "Drum & bass · Neurofunk",
+      "atmosphere": "напряжённое ожидание, риск и эйфория",
+      "languages": ["English", "Russian"],
+      "sound": "Drum and bass with neurofunk sound design, precise rolling breaks, evolving snarling reese bass textures, sharp transitions and sub-heavy drops",
+      "bpm": 171, "instruments": ["modulated reese bass", "resonant FM bass", "sliced synth stabs", "pitch-bent metallic lead"],
+      "rhythms": ["rolling two-step break", "chopped jungle breakbeat", "syncopated kick with rapid ghost snares", "half-time build into a double-time drop"],
+      "titles": ["Точка схода", "Красная зона", "Порог", "Встречный поток", "Сцепление", "Разрыв", "Без тормозов", "На пределе"]
+    },
+    {
+      "id": "piano", "name": "Белый рояль", "genre": "Фортепиано · Струнные",
+      "atmosphere": "ясность, хрупкость и тихая надежда",
+      "languages": ["Italian", "French", "English"],
+      "sound": "Contemporary neoclassical piano, intimate acoustic grand piano in the foreground, delicate pedal resonance, expressive silences and occasional chamber string responses",
+      "bpm": 75, "instruments": ["soft una corda grand piano", "singing right-hand piano melody", "delicate piano octaves", "piano and solo cello"],
+      "rhythms": ["flowing left-hand arpeggios", "unhurried rubato", "gentle triple meter", "repeating minimalist piano figure"],
+      "titles": ["Светлый зал", "Февральский этюд", "На одном дыхании", "Талая вода", "Открытая крышка", "Послезвучие", "Иней на раме", "Между нот"]
+    },
+    {
+      "id": "jamaica", "name": "Солнечная Ямайка", "genre": "Reggae · Dub · Ska",
+      "atmosphere": "беззаботность, добродушие и внутренняя свобода",
+      "languages": ["English"],
+      "sound": "Jamaican roots reggae, dub and ska, deep elastic bass, short offbeat guitar chops, bright brass responses, spring reverb and playful tape echo dropouts",
+      "bpm": 85, "instruments": ["bubble organ", "muted rhythm guitar", "melodica", "warm trombone", "round electric bass"],
+      "rhythms": ["one-drop beat", "steppers kick pattern", "rockers groove", "double-time ska upstrokes"],
+      "titles": ["Ритм прибоя", "Жёлтый автобус", "Кингстонское солнце", "Старый динамик", "Босые танцы", "Манго со льдом", "Островное эхо", "День без часов"]
+    },
+    {
+      "id": "shoegaze", "name": "Стена звука", "genre": "Shoegaze · Dream pop",
+      "atmosphere": "сладкая растерянность, нежность и отрешённость",
+      "languages": ["English", "Japanese", "Russian"],
+      "sound": "Shoegaze and dream pop with noise pop edges, dense layers of shimmering guitars and diffuse distortion blooming around simple bittersweet melodies, drums submerged in reverb",
+      "bpm": 109, "instruments": ["gliding tremolo-arm guitar", "reverse reverb guitar", "shimmering octave fuzz", "layered chorus guitars"],
+      "rhythms": ["steady motorik drums", "swaying six-eight pulse", "hazy half-time beat", "cymbal-washed backbeat"],
+      "titles": ["Мягкий шум", "Пересвет", "С закрытыми глазами", "Тонкая грань", "Лиловый склон", "Двойная экспозиция", "Лето внутри", "После дождя"]
+    },
+    {
+      "id": "metal", "name": "За кулисами", "genre": "Symphonic · Prog metal",
+      "atmosphere": "драматизм, величие и противоречивые чувства",
+      "languages": ["English", "Russian", "Italian"],
+      "sound": "Symphonic progressive metal, tightly locked down-tuned guitar riffs and double kick drums answered by sweeping orchestral strings, dramatic key changes and intricate instrumental breaks",
+      "bpm": 135, "instruments": ["high gain lead guitar", "staccato orchestral strings", "pipe organ", "virtuoso cello", "palm-muted seven-string guitar"],
+      "rhythms": ["alternating seven-eight and four-four", "galloping double kick drums", "syncopated unison riffs", "majestic half-time march"],
+      "titles": ["Увертюра", "Маски", "Стальной занавес", "Падение титана", "У края сцены", "Последний акт", "Два королевства", "На бис"]
+    },
+    {
+      "id": "disco", "name": "Диско-шар", "genre": "Disco · Soulful house",
+      "atmosphere": "праздничное волнение, чувственность и раскованность",
+      "languages": ["English", "French", "Spanish"],
+      "sound": "Nu-disco and soulful house with a 1970s disco feel, elastic octave bass, sweeping string lifts, clipped funk guitar and bright open hi-hats over a warm dance floor mix",
+      "bpm": 119, "instruments": ["slap bass", "wah-wah guitar", "disco strings", "syncopated clavinet", "soulful house piano"],
+      "rhythms": ["four-on-the-floor with handclaps", "octave bass and tambourine", "syncopated sixteenth-note funk groove", "piano stabs over a swung house beat"],
+      "titles": ["Серебряная пыль", "Шаг навстречу", "Светомузыка", "Зеркальные туфли", "Пятничный блеск", "Зал в огнях", "Последний танец", "До первого метро"]
     }
   ],
   "moods": [

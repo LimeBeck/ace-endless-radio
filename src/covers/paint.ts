@@ -42,6 +42,46 @@ export function soft(c: Pen, x: number, y: number, w: number, h: number, tint: s
   c.globalAlpha = old
 }
 
+export function motes(c: Pen, t: number, x: number, y: number, w: number, h: number, color: string, strength = 1) {
+  for (let i = 0; i < 68; i++) {
+    const phase = rand(i + 49)
+    const u = fract(rand(i) + t * (0.043 + 0.08 * phase))
+    const px = x + w * rand(i + 90) + 12 * sin(t + 32 * phase)
+    const py = y + h * (1 - u)
+    const r = 0.5 + phase * 1.6
+    c.globalAlpha = strength * 0.87 * sin(Math.PI * u) * (0.48 + 0.52 * wave(i + t * 2))
+    if (i % 4 === 0) soft(c, px, py, 4 * r, 4 * r, color, 0.55)
+    oval(c, px, py, r, r, color)
+  }
+  c.globalAlpha = 1
+}
+
+// A rising, widening column of steam carried to the left by a light draft.
+export function steam(c: Pen, t: number, cx: number, cy: number) {
+  for (let strand = 0; strand < 4; strand++) {
+    for (let i = 0; i < 24; i++) {
+      const v = fract(i / 24 + 0.33 * t)
+      const x = cx - 18 * v + 8 * sin(v * 11 - t * 3 + strand * 0.43) + strand * 2
+      const y = cy - 92 * v
+      soft(c, x, y, 3 + v * 12, 7 + v * 7, '#fff9e0', 0.12 * (1 - v) ** 1.4)
+    }
+  }
+}
+
+export function glint(c: Pen, x: number, y: number, r: number, color: string, strength: number) {
+  if (strength < 0.01) return
+  soft(c, x, y, r, r, color, 0.85 * strength)
+  c.save()
+  c.globalAlpha *= strength
+  c.translate(x, y)
+  c.rotate(0.19)
+  c.scale(r * strength, r * strength)
+  c.fillStyle = '#fffdea'
+  c.fill(star)
+  c.restore()
+}
+const star = new Path2D('M0 -1 Q.045 -.04 .87 0 Q.045 .04 0 1 Q-.045 .04 -.87 0 Q-.045 -.04 0 -1')
+
 export function haze(c: Pen, t: number, x: number, y: number, w: number, h: number, tint: string) {
   for (let i = 0; i < 24; i++) {
     const u = fract(rand(i) + t * (0.02 + 0.021 * rand(i + 60)))

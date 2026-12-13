@@ -39,3 +39,117 @@ MIDDLE LEFT: moody romantic late-night jazz club, burnished gold saxophone on a 
 MIDDLE RIGHT: turquoise ocean coast with palm tree silhouettes, golden summer and pink clouds at sunset over beautiful curling waves and the distant headland, tropical paradise, bright aqua and peach.
 BOTTOM LEFT: mysterious layered foggy alpine forest valley, pine trees in silhouette at the sides, receding misty mountain peaks and winding narrow river running through center, tiny sun rays in haze, rich emerald and desaturated mint green.
 BOTTOM RIGHT: road trip in the American southwest desert, small vintage red muscle car from behind driving away into the distance on asphalt highway between towering monumental red rock mesas under streaky yellow and fiery orange setting sun, a dusty orange sky. No people except tiny astronaut.
+
+## Панорамы для расширенного каталога
+
+Для каждой иллюстрации к общему описанию добавлен отдельный промпт. Исходные PNG созданы встроенным imagegen и сохранены в приложении в формате WebP.
+
+Use case: stylized-concept. Make ONE full bleed 3:1 ultrawide panorama, 2160 x 720, for an illustrated music cover. Gorgeous detailed hand-painted cinematic animation background, confident textured brushwork, glowing atmosphere, subtle film grain, rich color, striking readable shapes and depth like a treasured album sleeve illustration. Landscape composition is vital: uninterrupted environment across the frame; subdued dark low-contrast scenery and shadows over left 40% for UI to be placed later, luminous iconic main subject on RIGHT at x=72%, vertically centered, visible in a crop. No layout, no letters, NO typography or text, no watermark, no border, no panels or collage, no logos, no UI, no visible people.
+
+### Советская дача
+
+[dacha.webp](../public/art/dacha.webp)
+
+A nostalgic late Soviet 1970s Russian dacha veranda in a lush green garden in summer, late afternoon honey sunbeams through apple trees. Hero: lovely cream and walnut vintage transistor radio with metal grille, horizontal tuning window and knobs, beside a glass of hot amber tea in a silver holder; both on a wooden windowsill on the right. Open chipped turquoise window frames, white lace curtain at right edge, red currants and white daisies, distant wooden cottage and fence overgrown with raspberries, deep leafy green shadows on the left. Warm and sun-drenched, a memory of holidays.
+
+### Эпоха Эдо
+
+[edo.webp](../public/art/edo.webp)
+
+Edo period Japan in spring, at twilight, viewed from a dark open wooden veranda. A luminous vermilion arched Japanese footbridge on the right reflecting in an indigo koi pond with a few orange koi, a single softly glowing stone lantern on the right bank, layers of misty blue mountains and a tiny pagoda beyond. Dramatic sweeping dark cherry branches bearing luminous pale pink blossom at upper right. Peaceful and finely detailed, print-like elegance, cool periwinkle-blue and blush.
+
+### Таверна
+
+[tavern.webp](../public/art/tavern.webp)
+
+Interior of a cozy medieval fantasy adventurers' tavern at night. Main focal point on right: a rustic arched stone fireplace with a lively golden fire burning on a pile of logs. Curled sleeping ginger cat on a rug by the glowing hearth, an old lute propped up at right. Candles melting on a solid oak table, pewter tankard, rafters with hanging herbs and deep umber shadow at left, small blue leaded window. Lush golden firelight, soft sparks and warm bounced light. Charming and inviting.
+
+### Vaporwave
+
+[vapor.webp](../public/art/vapor.webp)
+
+Vaporwave dream, surreal pastel deserted 1990s shopping mall atrium turned into a shallow reflecting pool. A large classical white marble Greek bust in profile facing left on a plinth on right, lit cotton candy pink and ice cyan. Beyond: an immaculate row of arches to a peach striped sunset disk over the sea, purple sky, silhouetted palm trees. Glossy violet tiled grid floor, hazy reflections, deep saturated indigo shadows and columns on left. Clean iconic vaporwave album art with subtle analog grain.
+
+### Нулевые
+
+[noughties.webp](../public/art/noughties.webp)
+
+A messy cozy Russian teenager's bedroom circa 2004 seen from the desk in the deep blue evening. Main focal point on right: beige CRT computer monitor, mostly straight-on with a dark navy screen showing just glowing turquoise equalizer bars, small plastic speakers, stacks of jewel cases, keyboard, iridescent loose CDs. A worn electric guitar, torn rock posters on wall with no writing, warm desk lamp. On left a dark window overlooks prefabricated apartments at dusk. Detailed slice of life Y2K nostalgia. No brands.
+
+### Бристоль 90-х
+
+[bristol.webp](../public/art/bristol.webp)
+
+Trip hop album art. A moody rainy blue hour in 1990s Bristol's industrial floating harbour, wet empty cobblestone quayside at right with a single warm orange glowing streetlamp and its long reflection; recognizable graceful silhouettes of old dockside cranes and red brick warehouses on the right. A strip of black water with ripples and a few distant light reflections across the center. Dark silhouette of a warehouse overhang on the left. Cool petrol-teal fog, charcoal, sodium amber. Melancholic, British noir, grainy.
+
+### Магическая библиотека
+
+[library.webp](../public/art/library.webp)
+
+An enchanted vast gothic university library at night with tall vaulted ceiling and curved ancient bookcases filled with leatherbound books. At right: an ornate open spellbook glowing turquoise atop a wooden reading desk, a few magical books floating around above it, a glowing brass candlestick with taper candles, high arched window with moonlit blue sky behind. Glowing wisps of gold dust. Deep midnight indigo and dark teal in shadow at left, rich copper and turquoise reflections. Inviting, wondrous, sophisticated dark academia.
+
+### Киберпанк 2099
+
+[cyberpunk.webp](../public/art/cyberpunk.webp)
+
+Cyberpunk megacity in 2099 at night above the streets. At the right: a gigantic translucent luminous cyan and fuchsia hologram of a serene adult female face in profile facing left, projected from the roof of a skyscraper, fading into tiny scan lines. Layered towers stretching into haze with neon light strips, suspended skybridges and air lanes of distant pinprick lights, vivid pink fog below. Frame left with dark industrial rooftop and hanging cables. Electric magenta, deep ink, turquoise. No symbols or text.
+
+### Гараж
+
+[garage.webp](../public/art/garage.webp)
+
+Inside an empty scruffy garage rock band's rehearsal space. Icon at right: a battered cherry-red offset electric guitar propped against a huge old black combo amplifier with a cream speaker grille and small red power lamp. A well used drum kit and cymbals, tangled cables, flyers without lettering on rough concrete and brick. Late day dusty sun shafts from high dirty windows, bare bulb overhead, teal shadows contrasting rust and yellow, raw, intimate 1990s grunge album art.
+
+### Чёрный бархат
+
+[velvet.webp](../public/art/velvet.webp)
+
+Gothic romantic darkwave. A ruined pointed gothic cathedral arch on the right opens onto a luminous large ivory moon, a distant silhouetted castle spire and rolling violet mist in the valley. Deep wine red velvet drapes at the sides, climbing roses, blood red petals, cluster of burning dark candles at bottom right on stone sill. Rich black-blue night, silver rim light, deep crimson accents. Haunting, elegant and dark, like antique gothic cover art.
+
+### Красный бар
+
+[cabaret.webp](../public/art/cabaret.webp)
+
+1930s Art Deco speakeasy cabaret stage seen from the dark audience. On the right a beautiful large chrome vintage ribbed jazz microphone, the head at x=74%, y=50%, glowing with amber reflections under a diagonal follow spot. Behind: deep crimson folded velvet stage curtain and dazzling warm tungsten light bulbs tracing a gold scalloped proscenium arch, tiny tables and champagne coupe in silhouette at left. Sophisticated, exciting, amber and red.
+
+### Пыльная пластинка
+
+[vinyl.webp](../public/art/vinyl.webp)
+
+Close up late night underground hip-hop beatmaker's desk, warm dusty 1990s record shop. A large black vinyl LP with solid orange blank circular label spinning on a classic silver turntable with proper tonearm at right. View looking down from high above at a slight angle so record is almost circular, its center x=71%,y=52%. A beat sampler with glowing orange and green pads to left of turntable, crates of worn LP sleeves and warm desk lamp. Rich burnt orange, olive green shadows and analog dust, tactile music illustration.
+
+### Адреналин
+
+[adrenaline.webp](../public/art/adrenaline.webp)
+
+Breathtaking POV racing through a futuristic curving underground high speed rail tunnel, vanishing point at x=70%, y=50%. Graphite and gunmetal ribbed structure with luminous acid lime and white linear LED lights on the right curving from the periphery toward that single point. Motion streaks, glossy black asphalt, dramatic perspective, sharp fluorescent reflections. Electric lime against black and cold blue. Empty tube, no vehicles, no lettering.
+
+### Белый рояль
+
+[piano.webp](../public/art/piano.webp)
+
+A luminous elegant white grand piano with raised lid standing on the right in an empty classical music salon, seen in three-quarter view from the keys side. White glossy highlights, a matching bench, high arched windows overlooking a snowy birch garden with pale winter sunlight streaming through, reflections on polished parquet floor. Quiet blue shadows, pale champagne mist, ivory and powder blue tones. Beautiful and calm, delicate and intimate neoclassical album illustration.
+
+### Солнечная Ямайка
+
+[jamaica.webp](../public/art/jamaica.webp)
+
+Jamaican reggae dub sound system on the bright beach in the Caribbean. Main focus: a stack of rustic painted wooden reggae speakers with big dark round bass cones and red gold green striped trims on the RIGHT beneath a coconut palm. View across the turquoise bay toward lush rolling green hills and tiny colorful fishing village, clouds in brilliant sunshine. Warm golden sand, dark palm fronds framing the left, crisp summery saturated poster-like gouache with texture. No lettering or flags.
+
+### Стена звука
+
+[shoegaze.webp](../public/art/shoegaze.webp)
+
+Shoegaze dream pop album art, a hazy summer meadow of luminous pink cosmos flowers, large stems and blossoms in exquisite closeup in soft focus at right, sun shining through translucent petals. In distance a tiny solitary white wind turbine-free hilltop house, rolling lavender hills disappearing into peach lilac sky. Dreamy film halation and flares. Saturated magenta and soft lilac flower field, midnight plum on left. Peaceful analog film double exposure feeling.
+
+### За кулисами
+
+[metal.webp](../public/art/metal.webp)
+
+Symphonic metal, view from the wings of a grand opera house looking onto a vast empty stage. Main subject right: a dramatic sharp black electric guitar on a stand beside an ornate cello on a stand, backlit by bright golden and icy blue theatrical lights in theatrical fog. Empty orchestra chairs, music stands, huge golden pipe organ in the distance behind. Dark heavy curtains and rigging frame left in shadow. Epic theatrical scale, dramatic shafts of light, black, blue and bright gold.
+
+### Диско-шар
+
+[disco.webp](../public/art/disco.webp)
+
+A giant perfectly spherical classic mirrored disco ball suspended by a thin string over an empty dark 1970s dance floor, center at x=72%, y=44%, diameter 47% of picture height. Shimmering silver mirror tiles with bright white specular glints, vivid reflections of pink and cyan lights. Background creamy bokeh and beams of light through purple haze. Colorful tiny dappled dancing reflections on walls, glossy luminous glass floor tiles below. Electric violet, hot pink, cyan, vibrant funk elegance.

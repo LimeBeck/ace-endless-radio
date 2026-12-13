@@ -65,3 +65,22 @@ test('initial preparation shows the requested wave and buffer without claiming i
   })
   assert.equal(labels({ ...starting, playing: false }).air, 'Моя волна')
 })
+
+test('paused playback keeps the current title and reports background preparation', () => {
+  const paused = { playing: false, paused: true }
+  assert.equal(labels({ ...paused, phase: 'lyrics' }).caption, 'Пишем текст песни')
+  assert.equal(labels({ ...paused, phase: 'arranging' }).caption, 'Продумываем аранжировку')
+  assert.equal(labels({ ...paused, pending: current }).caption, 'ACE создаёт следующий трек…')
+  assert.equal(labels({ ...paused, pending: current, ready: true }).caption, 'Далее · ' + current.title)
+})
+
+test('silent retune shows the selected wave and its buffer without announcing playback', () => {
+  const paused = { playing: false, paused: true, tune: road, current: null, pending: next }
+  assert.deepEqual(labels({ ...paused, buffered: 3.75 }), {
+    stationId: 'road', air: 'На паузе', caption: 'Буферизация · 3 с', target: '',
+  })
+  assert.equal(labels({ ...paused, phase: 'queued' }).caption, 'В очереди ACE')
+  const ready = labels({ ...paused, ready: true, phase: 'ready' })
+  assert.equal(ready.air, 'На паузе')
+  assert.equal(ready.caption, 'Готово · Магистраль')
+})

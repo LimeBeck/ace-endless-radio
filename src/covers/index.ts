@@ -5,6 +5,9 @@ import { forest, sea } from './nature'
 import { space } from './travel'
 import { road } from './road'
 import { citypop, doomer } from './streets'
+import { dacha, edo, tavern, bristol, library, velvet, piano, shoegaze } from './atmospheres'
+import { vapor, noughties, cyberpunk, adrenaline } from './electronic'
+import { garage, cabaret, vinyl, jamaica, metal, disco } from './stage'
 import { variations } from './variations'
 import { musicPulse } from '../visualizer'
 
@@ -19,16 +22,34 @@ const scenes: Record<string, Scene> = {
   sea,
   road,
   space,
+  dacha,
+  edo,
+  tavern,
+  vapor,
+  noughties,
+  bristol,
+  library,
+  cyberpunk,
+  garage,
+  velvet,
+  cabaret,
+  vinyl,
+  adrenaline,
+  piano,
+  jamaica,
+  shoegaze,
+  metal,
+  disco,
 }
-// The player, station card and library entries share a single mix per station.
+// The player and the hovered card share a single mix per station.
 const mixes = Object.fromEntries(Object.keys(scenes).map((id) => [id, variations()]))
 const player = document.querySelector<HTMLCanvasElement>('.hero .scene')!
 const active = new Set<HTMLCanvasElement>()
-const tracked = new Set<HTMLCanvasElement>()
+// CSS hides idle cards with display:none, removing them from the drawing loop.
 const observer = new IntersectionObserver((entries) => {
   for (const entry of entries) {
     const canvas = entry.target as HTMLCanvasElement
-    if (entry.isIntersecting && tracked.has(canvas)) active.add(canvas)
+    if (entry.isIntersecting) active.add(canvas)
     else active.delete(canvas)
   }
   schedule()
@@ -38,21 +59,15 @@ let enabled = false
 let request = 0
 let time = 0
 let previous = 0
-let previewTime = -1
 
 export function registerCovers() {
-  for (const canvas of tracked) {
-    if (!canvas.isConnected) {
-      observer.unobserve(canvas)
-      active.delete(canvas)
-      tracked.delete(canvas)
-    }
-  }
+  // Library entries are replaced when the list or playback changes.
+  observer.disconnect()
+  active.clear()
   for (const canvas of document.querySelectorAll<HTMLCanvasElement>('canvas.scene')) {
-    if (tracked.has(canvas)) continue
-    tracked.add(canvas)
     observer.observe(canvas)
   }
+  schedule()
 }
 
 export function enableCovers(value: boolean) {
@@ -100,29 +115,7 @@ function frame(now: number) {
     if (previous) time += Math.min(now - previous, 100) / 1000
     previous = now
     const beat = musicPulse()
-    if (active.has(player)) paint(player, beat)
-    // One preview per visible station at 10 fps, even for long favourites lists.
-    if (time - previewTime >= 0.095) {
-      previewTime = time
-      const drawn = new Map<string, HTMLCanvasElement>()
-      for (const canvas of active) {
-        if (canvas === player) continue
-        const id = (canvas.previousElementSibling as HTMLImageElement).dataset.art!
-        const copy = drawn.get(id)
-        if (!copy) {
-          paint(canvas, beat)
-          drawn.set(id, canvas)
-        } else {
-          if (canvas.width !== copy.width || canvas.height !== copy.height) {
-            canvas.width = copy.width
-            canvas.height = copy.height
-          }
-          const ctx = canvas.getContext('2d')!
-          ctx.clearRect(0, 0, canvas.width, canvas.height)
-          ctx.drawImage(copy, 0, 0)
-        }
-      }
-    }
+    for (const canvas of active) paint(canvas, beat)
   }
   schedule()
 }

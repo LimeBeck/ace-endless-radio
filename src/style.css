@@ -1161,7 +1161,7 @@ input[role='switch']:checked:before {
   }
 }
 
-#fullscreen {
+:is(#fullscreen, #hide-interface) {
   position: absolute;
   top: clamp(12px, 1.6vw, 22px);
   right: clamp(12px, 1.6vw, 22px);
@@ -1171,12 +1171,13 @@ input[role='switch']:checked:before {
   background: #12121b66;
   color: #fff;
 }
-#fullscreen:hover {
+:is(#fullscreen, #hide-interface):hover {
   background: #12121baa;
 }
-#fullscreen svg {
+:is(#fullscreen, #hide-interface) svg {
   width: 18px;
 }
+body:not(.immersive) #hide-interface,
 body:not(.immersive) #fullscreen svg:last-of-type,
 .immersive #fullscreen svg:first-of-type,
 .immersive :is(header, #radio, #library) {
@@ -1197,11 +1198,14 @@ body:not(.immersive) #fullscreen svg:last-of-type,
     object-position: 75% center;
   }
 }
-.immersive #fullscreen {
+.immersive :is(#fullscreen, #hide-interface) {
   top: 3.5vh;
   right: 3vw;
   width: 46px;
   height: 46px;
+}
+.immersive #hide-interface {
+  right: calc(3vw + 56px);
 }
 .immersive .hero-content {
   justify-content: flex-end;
@@ -1224,14 +1228,15 @@ body:not(.immersive) #fullscreen svg:last-of-type,
   left: 4vw;
   max-width: 78vw;
 }
-.immersive :is(.hero-content, #fullscreen, .track, .shade) {
-  transition: opacity 0.35s ease;
+.immersive :is(.hero-content, #fullscreen, #hide-interface, .track, .shade) {
+  transition: opacity 0.25s ease, visibility 0.25s;
 }
 .immersive.quiet .hero {
   cursor: none;
 }
-.immersive.quiet :is(.hero-content, #fullscreen, .track, .shade) {
+.immersive.quiet :is(.hero-content, #fullscreen, #hide-interface, .track, .shade, #error, #toast) {
   opacity: 0;
+  visibility: hidden;
   pointer-events: none;
 }
 @media (max-width: 680px) {

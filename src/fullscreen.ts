@@ -3,22 +3,16 @@ import { getCurrentWindow } from '@tauri-apps/api/window'
 export function initFullscreen(desktop: boolean, dialog: HTMLDialogElement, report: (s: string) => void) {
   const player = document.querySelector<HTMLElement>('.hero')!
   const toggle = document.querySelector<HTMLButtonElement>('#fullscreen')!
+  const hide = document.querySelector<HTMLButtonElement>('#hide-interface')!
   const app = desktop ? getCurrentWindow() : null
   let active = false
   let switching = false
-  let timer = 0
   let scroll = 0
   let previous: HTMLElement | null = null
 
-  function reveal() {
-    clearTimeout(timer)
-    document.body.classList.remove('quiet')
-    if (!active) return
-    timer = window.setTimeout(() => {
-      // Only hide the chrome when there is no keyboard target left on screen.
-      if (player.querySelector('button:active, input:active, :focus-visible')) return
-      document.body.classList.add('quiet')
-    }, 3000)
+  function setHidden(hidden: boolean) {
+    if (hidden) player.focus({ preventScroll: true })
+    document.body.classList.toggle('quiet', hidden)
   }
 
   function display(full: boolean) {
@@ -29,7 +23,7 @@ export function initFullscreen(desktop: boolean, dialog: HTMLDialogElement, repo
     }
     active = full
     document.body.classList.toggle('immersive', active)
-    reveal()
+    setHidden(false)
     const label = full ? 'Выйти из полноэкранного режима' : 'На весь экран'
     toggle.setAttribute('aria-label', label)
     toggle.title = label + (full ? ' (Esc)' : ' (F11)')
@@ -68,17 +62,23 @@ export function initFullscreen(desktop: boolean, dialog: HTMLDialogElement, repo
     document.addEventListener('fullscreenchange', () => display(!!document.fullscreenElement))
   }
   toggle.onclick = change
+  hide.onclick = (e) => {
+    e.stopPropagation()
+    setHidden(true)
+  }
+  player.addEventListener('click', () => {
+    if (active && document.body.classList.contains('quiet')) setHidden(false)
+  })
   player.ondblclick = (e) => {
     if (!(e.target as Element).closest('button, input, .track')) void change()
   }
-  for (const event of ['pointermove', 'pointerdown', 'pointerup', 'focusin', 'focusout']) {
-    player.addEventListener(event, () => {
-      if (active) reveal()
-    })
-  }
   window.addEventListener('keydown', (e) => {
-    if (active) reveal()
     if (document.querySelector('dialog[open]') || e.altKey || e.metaKey || e.ctrlKey) return
+    if (active && e.code === 'KeyH') {
+      e.preventDefault()
+      if (!e.repeat) setHidden(!document.body.classList.contains('quiet'))
+    }
+    if (active && e.key === 'Tab') setHidden(false)
     if (e.key === 'F11' || (active && e.key === 'Escape')) {
       e.preventDefault()
       if (!e.repeat) void change()

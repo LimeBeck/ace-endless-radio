@@ -41,6 +41,7 @@ test('queue, retry and lyrics remain visible alongside the requested station', (
     ['queued', 'В очереди ACE'],
     ['retry', 'Повторяем попытку'],
     ['lyrics', 'Пишем текст песни'],
+    ['arranging', 'Продумываем аранжировку'],
   ]) {
     const result = labels({ phase, changing: true, tune: road })
     assert.match(result.target, /Дальняя дорога/)

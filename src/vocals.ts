@@ -7,7 +7,6 @@ export type Vocals = {
 
 export function initVocals(desktop: boolean, save: (v: Vocals) => void) {
   const picker = document.querySelector<HTMLSelectElement>('#model')!
-  const controls = document.getElementById('song-settings')!
   const modes = document.querySelectorAll<HTMLInputElement>('input[name=vocals]')
   const status = document.getElementById('models-status')!
   const refresh = document.querySelector<HTMLButtonElement>('#refresh-models')!
@@ -17,7 +16,6 @@ export function initVocals(desktop: boolean, save: (v: Vocals) => void) {
 
   function update() {
     for (const mode of modes) mode.checked = mode.value === preferences.mode
-    controls.hidden = preferences.mode === 'never'
     const chosen = preferences.model || models[0] || ''
     const auto = models.length ? 'Авто · ' + models[0] : 'Авто'
     const missing = !!preferences.model && !models.includes(preferences.model)
@@ -31,12 +29,12 @@ export function initVocals(desktop: boolean, save: (v: Vocals) => void) {
         (missing
           ? 'Модель недоступна. Выберите другую.'
           : preferences.mode === 'sometimes'
-            ? 'Вокал примерно в одном треке из трёх.'
-            : 'Новый текст для каждой песни.')
+            ? 'Новый промпт для каждого трека. Вокал примерно в одном из трёх.'
+            : 'Модель описывает звучание каждого трека для ACE.')
   }
 
   async function load() {
-    if (refresh.disabled || controls.hidden) return
+    if (refresh.disabled) return
     refresh.disabled = true
     update()
     try {
@@ -45,7 +43,7 @@ export function initVocals(desktop: boolean, save: (v: Vocals) => void) {
         ? 'Модели доступны в приложении ACE Radio.'
         : models.length
           ? ''
-          : 'Добавьте GGUF для llama.cpp или модель в Ollama.'
+          : 'Без локальной модели радио использует описания из каталога. Для песен нужна модель.'
     } catch (e) {
       models = []
       error = String(e)
@@ -56,11 +54,9 @@ export function initVocals(desktop: boolean, save: (v: Vocals) => void) {
   }
 
   function change(next: Partial<Vocals>) {
-    const wasOff = controls.hidden
     preferences = { ...preferences, ...next }
     update()
     save(preferences)
-    if (wasOff && !controls.hidden) void load()
   }
 
   for (const mode of modes)

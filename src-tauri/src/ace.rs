@@ -19,7 +19,7 @@ struct Ace {
     base: String,
 }
 
-fn session_id(id: &str) -> bool {
+pub fn session_id(id: &str) -> bool {
     id.len() == 32 && id.bytes().all(|v| v.is_ascii_hexdigit())
 }
 
@@ -45,6 +45,75 @@ pub async fn song_lyrics(id: String, state: tauri::State<'_, Shared>) -> Result<
     })
     .await
     .map_err(|_| "Не удалось открыть текст")?
+}
+
+// Playback can use the available preview of a stopped song. An export must
+// wait for the complete listening master of the originally selected session.
+fn export_ready(song: &Value, id: &str) -> Result<bool> {
+    if song["id"] != id {
+        return Err("ACE вернул другую запись. Файл не сохранён.".into());
+    }
+    match song["status"].as_str() {
+        Some("complete") => Ok(true),
+        Some("running" | "queued" | "created") => Ok(false),
+        _ => Err("ACE не завершил трек. Файл не сохранён.".into()),
+    }
+}
+
+pub fn export_audio(id: &str, format: &str, report: impl Fn(&str)) -> Result<ureq::Body> {
+    let mut ace = Ace::new();
+    let start = Instant::now();
+    if ace.info().is_err() {
+        report("Запускаем ACE Music для сохранения трека…");
+        launch()?;
+        loop {
+            thread::sleep(Duration::from_secs(1));
+            ace = Ace::new();
+            if ace.info().is_ok() {
+                break;
+            }
+            if start.elapsed() > Duration::from_secs(60) {
+                return Err("Нет связи с ACE Music. Проверьте сервис и повторите попытку.".into());
+            }
+        }
+    }
+    let session = format!("/sessions/{id}");
+    let mut waiting = false;
+    loop {
+        let song = ace.get(&session).map_err(|e| {
+            if e.contains("HTTP 404") {
+                "Запись не найдена в библиотеке ACE Music".to_owned()
+            } else {
+                e
+            }
+        })?;
+        if export_ready(&song, id)? {
+            break;
+        }
+        if start.elapsed() >= DEADLINE {
+            return Err("ACE слишком долго готовит трек. Попробуйте сохранить его позже.".into());
+        }
+        if !waiting {
+            report("ACE дописывает трек. Сохраним его целиком, когда он будет готов.");
+            waiting = true;
+        }
+        thread::sleep(Duration::from_secs(1));
+    }
+    report("Сохраняем трек…");
+    let request = ace
+        .http
+        .get(format!("{}{session}/{format}", ace.base))
+        .config()
+        .timeout_global(Some(DEADLINE))
+        .build();
+    let body = Ace::check_response("Экспорт трека", request.call())?;
+    if !body
+        .mime_type()
+        .is_some_and(|mime| mime.starts_with("audio/"))
+    {
+        return Err("ACE не прислал аудиофайл".into());
+    }
+    Ok(body)
 }
 
 fn port() -> u16 {
@@ -156,18 +225,21 @@ impl Ace {
         lookup(&lib).ok_or("Не удалось создать раздел ACE Radio".into())
     }
 
-    fn request(track: &Track, workspace: &str, lyrics: &str) -> Value {
+    fn request(track: &Track, workspace: &str, caption: &str, lyrics: &str) -> Value {
         // Omit duration entirely so ACE plans the length of each song.
         json!({
-            "caption": track.caption(), "lyrics": lyrics,
+            "caption": caption, "lyrics": lyrics,
             "seed": track.seed, "bpm":track.bpm, "streaming":true,
             "workspace":workspace
         })
     }
 
-    fn create(&self, track: &mut Track, lyrics: &str) -> Result<Owned> {
+    fn create(&self, track: &mut Track, caption: String, lyrics: &str) -> Result<Owned> {
         let workspace = self.workspace()?;
-        let song = self.post("/sessions", Self::request(track, &workspace, lyrics))?;
+        let song = self.post(
+            "/sessions",
+            Self::request(track, &workspace, &caption, lyrics),
+        )?;
         let id = song["id"]
             .as_str()
             .filter(|id| session_id(id))
@@ -192,7 +264,7 @@ impl Ace {
             workspace,
             title,
             seed: track.seed,
-            caption: track.caption(),
+            caption,
         })
     }
 
@@ -224,16 +296,16 @@ impl Ace {
         let mut started = Instant::now();
         let (mut seq, mut fetched, mut available) = (0, 0, 0);
         'pages: loop {
-            let (stale, closing, liked) = {
+            let (stale, closing, keep_generating) = {
                 let r = state.lock().unwrap();
                 (
                     r.epoch != epoch,
                     r.closing,
-                    r.profile.likes.iter().any(|t| t.id == id),
+                    r.saving.contains(id) || r.profile.likes.iter().any(|t| t.id == id),
                 )
             };
             if closing || stale {
-                if !replay && !liked {
+                if !replay && !keep_generating {
                     let _ = self.post(&format!("{path}/stop"), json!({}));
                 }
                 return Ok(());
@@ -379,20 +451,25 @@ fn disposable(item: &Owned, song: &Value, lib: &Value) -> bool {
 
 fn produce(ace: &Ace, state: &Shared, mut track: Track, replay: bool, epoch: u64) -> Result<()> {
     if !replay {
+        let settings = {
+            let mut r = state.lock().unwrap();
+            if r.epoch != epoch || r.closing || !r.playing {
+                return Ok(());
+            }
+            r.phase = if track.vocal.is_some() {
+                "lyrics"
+            } else {
+                "arranging"
+            };
+            r.profile.vocals.clone()
+        };
+        let cancelled = || {
+            let r = state.lock().unwrap();
+            r.epoch != epoch || r.closing || !r.playing
+        };
         let mut lyrics = String::new();
         if track.vocal.is_some() {
-            let settings = {
-                let mut r = state.lock().unwrap();
-                if r.epoch != epoch || r.closing {
-                    return Ok(());
-                }
-                r.phase = "lyrics";
-                r.profile.vocals.clone()
-            };
-            let result = crate::lyrics::write_song(&track, &settings.model, || {
-                let r = state.lock().unwrap();
-                r.epoch != epoch || r.closing
-            });
+            let result = crate::lyrics::write_song(&track, &settings.model, cancelled);
             let mut r = state.lock().unwrap();
             if r.epoch != epoch || r.closing || !r.playing {
                 return Ok(());
@@ -408,9 +485,29 @@ fn produce(ace: &Ace, state: &Shared, mut track: Track, replay: bool, epoch: u64
                 }
                 Err(e) => return Err(e),
             }
-            r.phase = "request";
+            r.phase = "arranging";
         }
-        let owned = ace.create(&mut track, &lyrics)?;
+        // Keep station and favourite descriptions out of the songwriter's context.
+        let (context, personal) = state.lock().unwrap().profile.music_context(&track);
+        let result = crate::lyrics::write_music(&track, &context, &settings.model, cancelled);
+        let caption = {
+            let mut r = state.lock().unwrap();
+            if r.epoch != epoch || r.closing || !r.playing {
+                return Ok(());
+            }
+            r.phase = "request";
+            match result {
+                Ok(caption) => {
+                    track.personal |= personal;
+                    caption
+                }
+                Err(e) => {
+                    eprintln!("Музыкальный запрос из каталога. {e}");
+                    track.fallback_caption()
+                }
+            }
+        };
+        let owned = ace.create(&mut track, caption, &lyrics)?;
         let mut r = state.lock().unwrap();
         r.profile.owned.push(owned);
         r.dirty = true;
@@ -577,9 +674,23 @@ fn has_active_job(info: &Value, owned: &[Owned]) -> bool {
 mod tests {
     use super::*;
     #[test]
+    fn export_requires_the_complete_original_session() {
+        let song = |status| json!({"id": "selected", "status": status});
+        for status in ["created", "queued", "running"] {
+            assert!(!export_ready(&song(status), "selected").unwrap());
+        }
+        for status in ["failed", "stopped", "paused", "unknown"] {
+            assert!(export_ready(&song(status), "selected").is_err());
+        }
+        assert!(export_ready(&song("complete"), "selected").unwrap());
+        assert!(export_ready(&song("complete"), "another").is_err());
+    }
+
+    #[test]
     fn radio_lets_ace_plan_each_tracks_duration() {
         let mut t = crate::music::Profile::default().generate(&mut rand::rng());
-        let request = Ace::request(&t, "radio", "");
+        let request = Ace::request(&t, "radio", "A custom instrumental arrangement", "");
+        assert_eq!(request["caption"], "A custom instrumental arrangement");
         assert_eq!(request["lyrics"], "");
         assert!(request.get("duration").is_none());
         assert!(request.get("max_duration").is_none());
@@ -588,7 +699,8 @@ mod tests {
             language: Some("Russian".into()),
         });
         let text = "[Verse]\nСтрока для проверки";
-        let vocal = Ace::request(&t, "radio", text);
+        let vocal = Ace::request(&t, "radio", "Close-miked Russian vocals", text);
+        assert_eq!(vocal["caption"], "Close-miked Russian vocals");
         assert_eq!(vocal["lyrics"], text);
         assert!(vocal.get("duration").is_none());
         assert_eq!(vocal["streaming"], true);

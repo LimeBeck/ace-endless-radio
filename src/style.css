@@ -391,6 +391,10 @@ h1 {
   background: #0002;
   border-color: #ffffff16;
 }
+.save-track[aria-busy='true'] svg {
+  color: var(--accent);
+  animation: spin 1s linear infinite;
+}
 #like[aria-pressed='true'],
 .favourite[aria-pressed='true'] {
   color: var(--accent);
@@ -725,6 +729,10 @@ h2 {
   min-height: 76px;
   border-top: 1px solid var(--edge);
   padding-right: 12px;
+  gap: 10px;
+}
+.entry .plain {
+  flex: none;
 }
 .replay {
   flex: 1;
@@ -758,6 +766,7 @@ h2 {
 .entry small {
   display: block;
   margin-top: 3px;
+  white-space: normal;
 }
 .empty {
   display: flex;
@@ -1053,6 +1062,16 @@ input[role='switch']:checked:before {
   }
 }
 @media (max-width: 680px) {
+  .entry {
+    padding-right: 0;
+    gap: 4px;
+  }
+  .replay {
+    gap: 8px;
+  }
+  .preview {
+    width: 52px;
+  }
   #spectrum {
     display: none;
   }
@@ -1340,6 +1359,18 @@ body:not(.immersive) #fullscreen svg:last-of-type,
     content: none;
   }
 }
+@media (max-width: 390px) {
+  .controls {
+    flex-wrap: wrap;
+  }
+  .split {
+    display: none;
+  }
+  #volume {
+    min-width: 48px;
+    flex: 1;
+  }
+}
 @media (max-width: 350px) {
   nav {
     flex-wrap: wrap;
@@ -1349,20 +1380,12 @@ body:not(.immersive) #fullscreen svg:last-of-type,
   nav button {
     height: 40px;
   }
-  nav button svg,
-  .split {
+  nav button svg {
     display: none;
   }
   #moods button {
     padding-inline: 4px;
     font-size: 13px;
-  }
-  .controls {
-    flex-wrap: wrap;
-  }
-  #volume {
-    min-width: 48px;
-    flex: 1;
   }
 }
 @media (max-width: 290px) {

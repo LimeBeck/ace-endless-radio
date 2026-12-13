@@ -2,6 +2,7 @@ use crate::meter::Meter;
 use crate::music::{Profile, Track, Tune, Vocals};
 use rodio::{OutputStreamBuilder, Source};
 use std::{
+    collections::HashSet,
     sync::{Arc, Mutex},
     thread,
     time::Duration,
@@ -79,6 +80,7 @@ pub struct Radio {
     pub current: Option<Clip>,
     pub next: Option<Clip>,
     pub replay: Option<Track>,
+    pub saving: HashSet<String>,
     pub playing: bool,
     pub change: bool,
     pub epoch: u64,
@@ -100,9 +102,10 @@ impl Radio {
             return;
         }
         // Preserve the stream on air and explicit replays. Only discard an
-        // incompatible auto-generated successor or an unfinished lyric request.
+        // incompatible auto-generated successor or an unfinished model request.
         if self.replay.is_none()
-            && (matches!(self.phase, "lyrics" | "request" | "retry") && self.next.is_none()
+            && (matches!(self.phase, "lyrics" | "arranging" | "request" | "retry")
+                && self.next.is_none()
                 || self
                     .next
                     .as_ref()
@@ -152,6 +155,7 @@ impl Radio {
 
     pub fn keep(&self, id: &str) -> bool {
         self.profile.find(id).is_some()
+            || self.saving.contains(id)
             || self.next.as_ref().is_some_and(|t| t.track.id == id)
             || self.replay.as_ref().is_some_and(|t| t.id == id)
     }
@@ -311,6 +315,24 @@ mod tests {
         clip.pcm = vec![value; HZ * 5];
         clip.done = true;
         clip
+    }
+
+    #[test]
+    fn changing_the_model_cancels_an_unsubmitted_arrangement() {
+        let mut radio = Radio {
+            current: Some(clip("on air", 0.5)),
+            phase: "arranging",
+            playing: true,
+            ..Default::default()
+        };
+        radio.set_vocals(Vocals {
+            model: "new model".into(),
+            ..Default::default()
+        });
+        assert_eq!(radio.epoch, 1);
+        assert_eq!(radio.phase, "waiting");
+        assert!(radio.playing);
+        assert_eq!(radio.current.unwrap().track.id, "on air");
     }
 
     #[test]

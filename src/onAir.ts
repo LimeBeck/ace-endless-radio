@@ -34,6 +34,7 @@ export type Snapshot = {
 
 const phaseText: Record<string, string> = {
   lyrics: 'Пишем текст песни',
+  arranging: 'Продумываем аранжировку',
   starting: 'Запускаем ACE Music',
   warming: 'Загружаем модели',
   queued: 'В очереди ACE',
@@ -64,7 +65,7 @@ export function onAir(s: Snapshot, selectedWave: string, selectedMood: string) {
   let caption = ''
   if (playing) {
     if (s.ready && s.pending) caption = target ? s.pending.title : 'Далее · ' + s.pending.title
-    else if (['queued', 'retry', 'starting', 'warming', 'lyrics', 'replay'].includes(phase)) {
+    else if (['queued', 'retry', 'starting', 'warming', 'lyrics', 'arranging', 'replay'].includes(phase)) {
       caption = stage
     } else if (phase === 'generating' && s.pending) caption = 'ACE создаёт следующий трек…'
     else if (!target && s.changing) caption = 'Ждём следующий трек…'

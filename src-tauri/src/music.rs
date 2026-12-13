@@ -12,6 +12,8 @@ struct Catalog {
 struct Wave {
     id: String,
     name: String,
+    #[serde(default)]
+    atmosphere: String,
     bpm: i32,
     sound: String,
     instruments: Vec<String>,
@@ -148,26 +150,76 @@ impl Track {
         (wave, mood)
     }
 
-    pub fn lyric_setting(&self) -> (&str, &str) {
+    pub fn lyric_setting(&self) -> String {
         let (wave, mood) = self.station();
-        (&wave.name, &mood.name)
+        match wave.atmosphere.trim() {
+            "" => mood.name.clone(),
+            tone => format!("{} ({tone})", mood.name),
+        }
     }
 
-    pub fn caption(&self) -> String {
-        let (wave, mood) = self.station();
-        let style = match &self.vocal {
-            Some(song) => {
-                let sound = wave.sound.replace("instrumental ensemble", "ensemble");
-                let vocal = match &song.language {
-                    None => "expressive lead vocals".to_owned(),
-                    Some(lang) => format!("expressive lead vocals sung in {lang}"),
-                };
-                format!("Song with {vocal}, clear verses and a memorable chorus. {sound}")
-            }
-            None => format!("Instrumental, no vocals. {}", wave.sound),
+    fn voice(&self) -> String {
+        match &self.vocal {
+            None => "Instrumental, no vocals".to_owned(),
+            Some(v) => match &v.language {
+                Some(language) => format!("Vocals sung in {language}"),
+                None => "Lead vocals".to_owned(),
+            },
+        }
+    }
+
+    fn sound(&self) -> String {
+        let (wave, _) = self.station();
+        if self.vocal.is_some() {
+            wave.sound.replace("instrumental ensemble", "ensemble")
+        } else {
+            wave.sound.clone()
+        }
+    }
+
+    // Keep the station's opening style tag, language and tempo even when the
+    // model focuses entirely on a particular instrument or production detail.
+    pub fn caption(&self, arrangement: &str) -> String {
+        let sound = self.sound();
+        let style = sound.split(',').next().unwrap_or_default().trim();
+        let mut caption = arrangement.trim_end_matches(['.', ',', ' ']).to_owned();
+        if !caption.to_lowercase().contains(&style.to_lowercase()) {
+            caption.push_str(". ");
+            caption.push_str(style);
+        }
+        if !caption.to_ascii_lowercase().contains("bpm") {
+            caption.push_str(&format!(". {} BPM", self.bpm));
+        }
+        format!("{caption}. {}.", self.voice())
+    }
+
+    pub fn fallback_caption(&self) -> String {
+        let (_, mood) = self.station();
+        self.caption(&format!(
+            "{}. {}. Featured {}, {}",
+            self.sound(),
+            mood.sound,
+            self.instrument,
+            self.rhythm
+        ))
+    }
+
+    pub fn music_prompt(&self, context: &str) -> String {
+        let (_, mood) = self.station();
+        let voice = if self.vocal.is_some() {
+            "Give the singer a distinctive timbre and phrasing that fit this track."
+        } else {
+            "Describe instruments only. Leave out voices, singing and choirs."
         };
-        format!("{style}. {}. Featured {}, {}, {} BPM. Evolving melodic arrangement with a smooth intro and outro.",
-            mood.sound, self.instrument, self.rhythm, self.bpm)
+        format!(
+            "Write one original English music production caption for an audio generator.\n\
+             Station sound: {}\nMood: {}\nFeature {} with {}. {}. {} BPM.\n{}\
+             Open with a distinctive musical detail. Keep the genre and mood clear. Invent a new hook, \
+             describe how the parts interact and how the arrangement changes. {voice} \
+             Use 45 to 75 words of concrete musical description. No lyrics, titles, artist names, \
+             headings, instructions, durations, language names or BPM. Return JSON with one string field caption.",
+            self.sound(), mood.sound, self.instrument, self.rhythm, self.voice(), self.bpm, context
+        )
     }
 }
 
@@ -218,6 +270,74 @@ impl Default for Profile {
 }
 
 impl Profile {
+    // Use the actual caption sent to ACE without the app's language and tempo tags.
+    fn arrangement(&self, track: &Track) -> Option<&str> {
+        let music = self
+            .owned
+            .iter()
+            .find(|song| !track.id.is_empty() && song.id == track.id)?
+            .caption
+            .strip_suffix(&format!(" {}.", track.voice()))?;
+        Some(
+            music
+                .strip_suffix(&format!(" {} BPM.", track.bpm))
+                .unwrap_or(music),
+        )
+    }
+
+    pub fn music_context(&self, track: &Track) -> (String, bool) {
+        let mut context = self.music_preferences(track);
+        let personal = !context.is_empty();
+        if let Some(last) = self
+            .history
+            .iter()
+            .filter(|t| {
+                t.tune.wave == track.tune.wave && t.vocal.is_some() == track.vocal.is_some()
+            })
+            .find_map(|t| self.arrangement(t))
+        {
+            context.push_str("For contrast, change the opening, hook, phrasing and timbre from this previous arrangement: ");
+            context.extend(last.chars().take(480));
+            context.push('\n');
+        }
+        (context, personal)
+    }
+
+    // Keep examples short and local. A favourite from another station can
+    // suggest a groove, but should not transplant that station's whole sound.
+    fn music_preferences(&self, track: &Track) -> String {
+        if !self.personal || self.likes.is_empty() {
+            return String::new();
+        }
+        let mut likes: Vec<_> = self.likes.iter().take(80).collect();
+        // Stable sort keeps recent favourites first within each group.
+        likes.sort_by_key(|t| {
+            (
+                t.tune.wave != track.tune.wave,
+                t.tune.mood != track.tune.mood,
+            )
+        });
+        let mut hints = String::from(
+            "Listener favourites, strongest first. Borrow a compatible detail without copying. \
+             The station and mood above take priority.\n",
+        );
+        for liked in likes.into_iter().take(3) {
+            hints.push_str(&format!(
+                "- {}, {}, {} BPM",
+                liked.instrument, liked.rhythm, liked.bpm
+            ));
+            if liked.tune.wave == track.tune.wave && liked.vocal.is_some() == track.vocal.is_some()
+            {
+                if let Some(description) = self.arrangement(liked) {
+                    hints.push_str(". ");
+                    hints.extend(description.trim().chars().take(200));
+                }
+            }
+            hints.push('\n');
+        }
+        hints
+    }
+
     pub fn played(&mut self, track: Track) {
         self.history.retain(|t| t.id != track.id);
         self.history.insert(0, track);
@@ -353,11 +473,14 @@ mod tests {
         let mut p = Profile::default();
         p.tune.wave = "china".into();
         let mut rng = StdRng::seed_from_u64(33);
-        assert!(p.generate(&mut rng).caption().starts_with("Instrumental"));
+        assert!(p
+            .generate(&mut rng)
+            .fallback_caption()
+            .contains("Instrumental, no vocals"));
         p.vocals.mode = VocalMode::Always;
         let song = p.generate(&mut rng);
-        assert!(song.caption().contains("lead vocals"));
-        assert!(!song.caption().contains("instrumental"));
+        assert!(song.fallback_caption().contains("Vocals sung in"));
+        assert!(!song.music_prompt("").contains("instrumental ensemble"));
         for wave in &CATALOG.waves {
             p.tune.wave.clone_from(&wave.id);
             for _ in 0..32 {
@@ -365,7 +488,8 @@ mod tests {
                 match &t.vocal.as_ref().unwrap().language {
                     Some(lang) => {
                         assert!(wave.languages.contains(lang));
-                        assert!(t.caption().contains(&format!("sung in {lang}")));
+                        assert!(t.fallback_caption().contains(&format!("sung in {lang}")));
+                        assert!(t.music_prompt("").contains(&format!("sung in {lang}")));
                     }
                     None => assert!(wave.languages.is_empty()),
                 }
@@ -420,7 +544,55 @@ mod tests {
     }
 
     #[test]
-    fn all_station_mood_pairs_affect_the_actual_caption() {
+    fn music_context_ranks_likes_and_separates_them_from_recent_contrast() {
+        let mut p = Profile::default();
+        let mut rng = StdRng::seed_from_u64(44);
+        let t = p.generate(&mut rng);
+        assert_eq!(p.music_context(&t), (String::new(), false));
+        for (id, wave, mood) in [
+            ("other", "sea", "bright"),
+            ("same mood", "road", "dream"),
+            ("same wave", "city", "calm"),
+            ("exact", "city", "dream"),
+        ] {
+            let mut liked = t.clone();
+            liked.id = id.into();
+            liked.instrument = format!("sound-{id}");
+            liked.title = "Never share the title".into();
+            liked.tune = Tune {
+                wave: wave.into(),
+                mood: mood.into(),
+            };
+            p.likes.push(liked);
+        }
+        let liked = p.likes.last().unwrap().clone();
+        p.owned.push(Owned {
+            id: liked.id.clone(),
+            title: liked.title.clone(),
+            workspace: "test".into(),
+            seed: liked.seed,
+            caption: liked.caption("Staccato chords over brushed drums"),
+        });
+        let (context, personal) = p.music_context(&t);
+        assert!(personal);
+        assert!(context.find("sound-exact").unwrap() < context.find("sound-same wave").unwrap());
+        assert!(
+            context.find("sound-same wave").unwrap() < context.find("sound-same mood").unwrap()
+        );
+        assert!(context.contains("Staccato chords"));
+        assert!(!context.contains("sound-other") && !context.contains("Never share"));
+        p.personal = false;
+        assert_eq!(p.music_context(&t), (String::new(), false));
+        p.personal = true;
+        p.likes.clear();
+        p.played(liked);
+        let (contrast, personal) = p.music_context(&t);
+        assert!(!personal);
+        assert!(contrast.contains("Staccato chords") && !contrast.contains("BPM"));
+    }
+
+    #[test]
+    fn all_station_mood_pairs_guide_the_model_and_the_fallback() {
         let mut p = Profile::default();
         for wave in &CATALOG.waves {
             for mood in &CATALOG.moods {
@@ -429,8 +601,13 @@ mod tests {
                     mood: mood.id.clone(),
                 };
                 let t = p.generate(&mut rand::rng());
-                assert!(t.caption().contains(&wave.sound));
-                assert!(t.caption().contains(&mood.sound));
+                for input in [t.music_prompt(""), t.fallback_caption()] {
+                    assert!(input.contains(&wave.sound));
+                    assert!(input.contains(&mood.sound));
+                    assert!(input.contains(&t.instrument));
+                    assert!(input.contains(&t.rhythm));
+                    assert!(input.contains(&format!("{} BPM", t.bpm)));
+                }
                 assert!((t.bpm - wave.bpm - mood.offset).abs() <= 6);
             }
         }

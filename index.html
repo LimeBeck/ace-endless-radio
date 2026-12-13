@@ -61,6 +61,7 @@
             <button id="like" class="round" aria-label="В избранное" title="В избранное">
               <i data-icon="Heart"></i>
             </button>
+            <button id="save-track" class="round save-track" aria-label="Сохранить трек" disabled></button>
             <span class="split"></span>
             <button id="mute" class="plain" aria-label="Без звука" title="Без звука">
               <i data-icon="Volume2"></i>
@@ -118,9 +119,9 @@
           <label><input type="radio" name="vocals" value="never" checked /><span>Никогда</span></label>
           <label><input type="radio" name="vocals" value="sometimes" /><span>Иногда</span></label>
         </div>
-        <div id="song-settings" hidden>
+        <div id="song-settings">
           <label
-            >Модель для текста<select id="model">
+            >Модель для промптов ACE и текстов песен<select id="model">
               <option value="">Авто</option>
             </select></label
           >
@@ -136,8 +137,7 @@
         <label for="personal">Учитывать мои лайки</label>
         <input id="personal" type="checkbox" role="switch" checked />
         <p>
-          В новых треках чаще звучат инструменты и ритмы из избранного. Выбранные волна и настроение остаются
-          основой.
+          Модель учитывает звучание избранных треков. Больше всего влияют лайки на той же волне и с тем же настроением.
         </p>
       </div>
       <div class="setting">

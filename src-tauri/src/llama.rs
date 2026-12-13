@@ -1,4 +1,4 @@
-//! Run the installed llama.cpp CLI once per song. No daemon or network needed.
+//! Run the installed llama.cpp CLI locally, one isolated request at a time.
 use crate::lyrics::Task;
 use std::{
     fs,
@@ -44,6 +44,9 @@ pub fn models() -> Vec<(PathBuf, u64)> {
 // Small models otherwise put JSON fragments and escaped newlines in the lyrics.
 fn grammar(task: Task) -> String {
     let language = match task {
+        Task::Music { .. } => {
+            return r#"root ::= "{\"caption\":\"" [A-Za-z0-9] [a-zA-Z0-9 ,.?!&'()-]* "\"}""#.into()
+        }
         Task::Translate(count) => {
             return format!(
                 r#"
@@ -56,7 +59,7 @@ line ::= "\"" [А-Яа-яЁё0-9«—] [А-Яа-яЁё 0-9.,?!'’…«»—–:
         Task::Song { language, .. } => language,
     };
     let structure = r#"
-root ::= "[Verse 1]\n" section "\n\n[Chorus]\n" section "\n\n[Verse 2]\n" section "\n\n[Bridge]\n" section "\n\n[Title]\n" first rest* "\n[End]"
+root ::= "[Theme]\n" first rest{4,140} "\n\n[Verse 1]\n" section "\n\n[Chorus]\n" section "\n\n[Verse 2]\n" section "\n\n[Bridge]\n" section "\n\n[Title]\n" first rest* "\n[End]"
 section ::= line ("\n" line){3}
 line ::= first rest{2,65}
 "#;
@@ -87,6 +90,23 @@ pub fn generate(
 ) -> Result<String, String> {
     let mut command = Command::new("llama-cli");
     let key = match task {
+        Task::Music { seed } => {
+            command.args([
+                "--ctx-size",
+                "2048",
+                "--predict",
+                "240",
+                "--temp",
+                "0.9",
+                "--top-p",
+                "0.95",
+                "--repeat-penalty",
+                "1.08",
+                "--seed",
+                &seed.to_string(),
+            ]);
+            "{\"caption\":"
+        }
         Task::Song { seed, .. } => {
             command.args([
                 "--ctx-size",
@@ -108,7 +128,7 @@ pub fn generate(
                 "--seed",
                 &seed.to_string(),
             ]);
-            "[Verse 1]\n"
+            "[Theme]\n"
         }
         Task::Translate(_) => {
             command.args(["--ctx-size", "4096", "--predict", "1600", "--temp", "0.15"]);
@@ -180,7 +200,7 @@ pub fn generate(
     let first = output.rfind(key).ok_or("llama.cpp не вернула текст")?;
     let end = match task {
         Task::Song { .. } => output.rfind("\n[End]"),
-        Task::Translate(_) => output.rfind('}').map(|i| i + 1),
+        Task::Music { .. } | Task::Translate(_) => output.rfind('}').map(|i| i + 1),
     }
     .filter(|&i| i > first)
     .ok_or("llama.cpp вернула неполный текст")?;

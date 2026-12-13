@@ -1,5 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 mod ace;
+mod export;
 mod llama;
 mod lyrics;
 mod meter;
@@ -145,6 +146,7 @@ fn main() {
             control,
             snapshot,
             levels,
+            export::save_track,
             lyrics::local_models,
             lyrics::translate_lyrics,
             ace::song_lyrics

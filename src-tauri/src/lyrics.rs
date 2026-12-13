@@ -1,4 +1,4 @@
-//! Local language models share the same song structure and validation.
+//! Local inference for song lyrics, ACE music captions and translation.
 use crate::llama;
 use crate::music::{plain_title, Track};
 use crate::player::Shared;
@@ -140,6 +140,9 @@ pub async fn local_models() -> Result<Vec<String>> {
 
 #[derive(Clone, Copy)]
 pub enum Task<'a> {
+    Music {
+        seed: u32,
+    },
     Song {
         language: Option<&'a str>,
         seed: u32,
@@ -148,6 +151,12 @@ pub enum Task<'a> {
 }
 
 fn schema(task: Task) -> Value {
+    if let Task::Music { .. } = task {
+        return json!({
+            "type":"object", "required":["caption"], "additionalProperties":false,
+            "properties":{"caption":{"type":"string","minLength":60,"maxLength":640}}
+        });
+    }
     if let Task::Translate(count) = task {
         return json!({
             "type": "object", "required": ["lines"], "additionalProperties": false,
@@ -157,24 +166,38 @@ fn schema(task: Task) -> Value {
     }
     let section = json!({"type":"array","items":{"type":"string"},"minItems":4,"maxItems":4});
     json!({
-        "type":"object","required":["verse1","chorus","verse2","bridge","title"],
-        "properties":{"verse1":section,"chorus":section,"verse2":section,"bridge":section,"title":{"type":"string"}},
+        "type":"object","required":["about","verse1","chorus","verse2","bridge","title"],
+        "properties":{"about":{"type":"string","minLength":1,"maxLength":141},
+                      "verse1":section,"chorus":section,"verse2":section,"bridge":section,"title":{"type":"string"}},
         "additionalProperties":false
     })
 }
 
-// The only creative inputs are the station and the listener's mood.
+// Plan the subject before the first verse, in the same inference pass.
+// Station names and genre labels belong to the player and audio model only.
 fn prompt(track: &Track, language: Option<&str>) -> String {
-    let (wave, mood) = track.lyric_setting();
-    match language {
-        Some("Russian") => format!("Напиши текст песни на русском языке. Вдохновись образом «{wave}» и передай настроение «{mood}». Придумай для получившейся песни своё короткое название."),
-        Some(lang) => format!("Write original lyrics in {lang}, inspired by «{wave}» and the mood «{mood}». Give the finished song a short title in {lang}."),
-        None => format!("Write original lyrics in a language of your choice, inspired by «{wave}» and the mood «{mood}». Give the song one short plain-text title in that language, without translation."),
+    let mood = track.lyric_setting();
+    if language == Some("Russian") {
+        return format!(
+            "Напиши песню на русском языке. Настроение «{mood}» задаёт только интонацию. \
+             Сначала придумай свою тему под это настроение. Одним предложением опиши, что происходит с героем и что для него меняется. \
+             Затем напиши песню об этом. Раскрой тему через поступки и точные детали, в припеве вырази главное чувство героя. \
+             Пиши естественными фразами. Согласуй слова в роде, числе и падеже, даже если придётся отказаться от рифмы. Завершай мысль в каждом четверостишии. \
+             Не перечисляй подсказки, не называй музыкальный жанр или радиостанцию. В конце дай песне короткое название."
+        );
     }
+    let language = language.unwrap_or("a language of your choice");
+    format!(
+        "Write an original song in {language}. Use «{mood}» only for emotional tone. \
+         First invent a subject that fits this feeling. In one sentence describe what happens to someone and what changes for them. \
+         Then write the song about that situation. Show it through actions and specific details. Let the chorus express the central feeling. \
+         Avoid quoting the instructions or naming music genres or radio stations. Finish with a short plain title in the same language, without translation."
+    )
 }
 
 #[derive(Deserialize)]
 struct Song {
+    about: String,
     title: String,
     verse1: [String; 4],
     chorus: [String; 4],
@@ -185,9 +208,10 @@ struct Song {
 impl Song {
     // llama.cpp writes plain stanzas. Ollama returns the same sections as JSON.
     fn parse(content: &str) -> Option<Self> {
-        if !content.starts_with("[Verse 1]\n") {
+        let Some(content) = content.strip_prefix("[Theme]\n") else {
             return serde_json::from_str(content).ok();
-        }
+        };
+        let (about, content) = content.split_once("\n\n")?;
         let (body, title) = content.rsplit_once("\n\n[Title]\n")?;
         let mut lines = body.lines();
         let mut stanza = |header: &str| -> Option<[String; 4]> {
@@ -203,6 +227,7 @@ impl Song {
                 .ok()
         };
         let song = Self {
+            about: about.to_owned(),
             title: title.to_owned(),
             verse1: stanza("[Verse 1]")?,
             chorus: stanza("[Chorus]")?,
@@ -221,6 +246,9 @@ pub struct WrittenSong {
 fn format_lyrics(content: &str, language: Option<&str>) -> Result<WrittenSong> {
     const INVALID: &str = "Модель вернула неполный текст. Попробуйте другую модель.";
     let song = Song::parse(content).ok_or(INVALID)?;
+    if !song.about.chars().any(char::is_alphabetic) || song.about.contains(['\n', '\r', '[', ']']) {
+        return Err(INVALID.into());
+    }
     let title = plain_title(&song.title);
     if !title.chars().any(char::is_alphabetic)
         || title.chars().any(char::is_control)
@@ -289,7 +317,7 @@ fn format_lyrics(content: &str, language: Option<&str>) -> Result<WrittenSong> {
     })
 }
 
-// A translation and a song can be requested at once. Run a single model
+// Translation and track preparation can overlap. Run a single model
 // at a time without holding the audio state lock during inference.
 fn complete(
     task: Task,
@@ -335,6 +363,72 @@ pub fn write_song(
     format_lyrics(&content, language)
 }
 
+pub fn write_music(
+    track: &Track,
+    context: &str,
+    selected: &str,
+    cancelled: impl Fn() -> bool,
+) -> Result<String> {
+    let content = complete(
+        Task::Music { seed: track.seed },
+        &track.music_prompt(context),
+        selected,
+        cancelled,
+    )?;
+    music_caption(track, &content).ok_or_else(|| {
+        #[cfg(test)]
+        eprintln!("Rejected caption: {content}");
+        "Модель не вернула описание музыки".into()
+    })
+}
+
+fn music_caption(track: &Track, content: &str) -> Option<String> {
+    #[derive(Deserialize)]
+    struct Response {
+        caption: String,
+    }
+    let response: Response = serde_json::from_str(content).ok()?;
+    let mut caption = response.caption.trim().to_owned();
+    if !(60..=640).contains(&caption.chars().count())
+        || caption.contains(['[', ']', '{', '}', '*', '<', '>', '\n', '\r', '�'])
+        || caption.chars().filter(char::is_ascii_alphabetic).count() < 40
+    {
+        return None;
+    }
+    let lower = caption.to_ascii_lowercase();
+    let incompatible: &[&str] = if track.vocal.is_some() {
+        &[
+            "no vocals",
+            "without vocals",
+            "instrumental only",
+            "purely instrumental",
+        ]
+    } else {
+        &[
+            "vocal",
+            "singer",
+            "singing",
+            "choir",
+            "spoken word",
+            "lyrics",
+        ]
+    };
+    if lower.contains("as an ai") || incompatible.iter().any(|s| lower.contains(s)) {
+        return None;
+    }
+    // Some models echo a tempo from the brief or a favourite. Keep just
+    // one tempo and make it match the numeric BPM sent in the request.
+    if let Some(index) = lower.find("bpm") {
+        let before = lower[..index].trim_end();
+        let start = before.trim_end_matches(|c: char| c.is_ascii_digit()).len();
+        if start == before.len() || lower[index + 3..].contains("bpm") {
+            return None;
+        }
+        caption.replace_range(start..index + 3, &format!("{} BPM", track.bpm));
+    }
+    Some(track.caption(&caption))
+}
+
 fn ollama_chat(
     name: &str,
     thinking: bool,
@@ -343,6 +437,9 @@ fn ollama_chat(
     cancelled: impl Fn() -> bool,
 ) -> Result<String> {
     let options = match task {
+        Task::Music { seed } => {
+            json!({"temperature":0.9,"repeat_penalty":1.08,"num_ctx":2048,"num_predict":240,"seed":seed})
+        }
         Task::Song { seed, .. } => {
             json!({"temperature":0.65,"repeat_penalty":1.04,"num_ctx":2048,"num_predict":800,"seed":seed})
         }
@@ -350,9 +447,9 @@ fn ollama_chat(
     };
     let message = match task {
         Task::Song { .. } => format!(
-            "{prompt} Return JSON with one plain-text title without Markdown or translation and four arrays verse1, chorus, verse2, bridge of four lines each."
+            "{prompt} Return JSON in this order. Start with about (one sentence describing the subject), then verse1, chorus, verse2, bridge (four lines each), then title (plain text without Markdown or translation)."
         ),
-        Task::Translate(_) => prompt.to_owned(),
+        Task::Music { .. } | Task::Translate(_) => prompt.to_owned(),
     };
     let mut body = json!({
         "model":name, "stream":true, "keep_alive":0,
@@ -471,8 +568,8 @@ mod tests {
         let mut t = Profile::default().generate(&mut rand::rng());
         for language in [Some("Russian"), Some("Japanese"), None] {
             let instruction = prompt(&t, language);
-            let (wave, mood) = t.lyric_setting();
-            assert!(instruction.contains(wave) && instruction.contains(mood));
+            assert!(instruction.contains(&t.lyric_setting()));
+            assert!(!instruction.contains("Ночной город"));
             t.title.push_str(" changed");
             t.instrument.clear();
             t.rhythm.clear();
@@ -482,8 +579,91 @@ mod tests {
     }
 
     #[test]
+    fn doomer_sets_the_tone_without_naming_the_station_or_genre() {
+        let mut profile = Profile::default();
+        profile.tune.wave = "doomer".into();
+        profile.tune.mood = "blue".into();
+        let track = profile.generate(&mut rand::rng());
+        for lang in [Some("Russian"), Some("English"), None] {
+            let instruction = prompt(&track, lang).to_lowercase();
+            assert!(instruction.contains("грустное"));
+            assert!(instruction.contains("сдержанность"));
+            for label in ["doomer", "думер", "постпанк", "coldwave"] {
+                assert!(!instruction.contains(label));
+            }
+        }
+        assert!(track.music_prompt("").contains("Russian doomer music"));
+    }
+
+    #[test]
+    fn music_description_keeps_the_requested_tempo_and_vocals() {
+        let mut track = Profile::default().generate(&mut rand::rng());
+        track.bpm = 114;
+        let body = "An airy arpeggio answers a clipped snare while a muted synth bass grows into a broken groove";
+        let response = |tail: &str| json!({"caption":format!("{body}{tail}")}).to_string();
+        for tail in ["", " at 136 BPM.", " at 114bpm."] {
+            let result = music_caption(&track, &response(tail)).unwrap();
+            assert!(result.starts_with(body));
+            assert!(result.contains("synthwave"));
+            assert!(result.contains("Instrumental, no vocals"));
+            assert!(result.contains("114 BPM") && !result.contains("136"));
+            assert_eq!(result.matches("BPM").count(), 1);
+        }
+        for bad in [
+            "{}",
+            "not JSON",
+            &response(" with a choir"),
+            &response("\n[Chorus]"),
+        ] {
+            assert!(music_caption(&track, bad).is_none());
+        }
+        track.vocal = Some(crate::music::Vocal {
+            language: Some("Japanese".into()),
+        });
+        assert!(music_caption(&track, &response(" with no vocals")).is_none());
+        let result = music_caption(&track, &response(" with bright vocal harmonies")).unwrap();
+        assert!(result.contains("Vocals sung in Japanese"));
+        assert!(!result.contains("Instrumental"));
+    }
+
+    #[test]
+    #[ignore = "uses a local language model, without sending audio jobs to ACE"]
+    fn live_music() {
+        use rand::{rngs::StdRng, SeedableRng};
+        let mut profile = Profile::default();
+        let mut rng = StdRng::seed_from_u64(572);
+        let selected = std::env::var("TEST_MODEL").unwrap_or_default();
+        for (wave, mode) in [
+            ("doomer", VocalMode::Always),
+            ("china", VocalMode::Never),
+            ("citypop", VocalMode::Always),
+            ("doomer", VocalMode::Always),
+        ] {
+            profile.tune.wave = wave.into();
+            profile.vocals.mode = mode;
+            profile.likes = vec![profile.generate(&mut rng)];
+            let mut track = profile.generate(&mut rng);
+            let (context, _) = profile.music_context(&track);
+            let caption = write_music(&track, &context, &selected, || false).unwrap();
+            eprintln!("{wave} · {caption}");
+            assert!(caption.contains(&format!("{} BPM", track.bpm)));
+            assert_ne!(caption, track.fallback_caption());
+            assert!(profile.owned.iter().all(|old| old.caption != caption));
+            track.id = track.seed.to_string();
+            profile.owned.push(crate::music::Owned {
+                id: track.id.clone(),
+                workspace: "test".into(),
+                title: track.title.clone(),
+                seed: track.seed,
+                caption,
+            });
+            profile.played(track);
+        }
+    }
+
+    #[test]
     fn only_singable_sections_reach_ace() {
-        let mut content = String::new();
+        let mut content = String::from("[Theme]\nA private story idea");
         for (i, tag) in ["Verse 1", "Chorus", "Verse 2", "Bridge"]
             .iter()
             .enumerate()
@@ -498,6 +678,9 @@ mod tests {
         let song = format_lyrics(content, Some("English")).unwrap();
         assert_eq!(song.title, "New title");
         assert!(!song.lyrics.contains(&song.title));
+        assert!(!song.lyrics.contains("private story"));
+        assert!(!song.lyrics.contains("[Theme]"));
+        assert!(format_lyrics(content.split_once("\n\n").unwrap().1, None).is_err());
         assert_eq!(song.lyrics.matches("[Chorus]").count(), 3);
         let long = "The long way home through the quiet streets of a city that never sleeps";
         let decorated = content.replace("New title", &format!("**{long}**"));
@@ -556,8 +739,7 @@ mod tests {
             "Третья строка",
             "Последняя строка",
         ];
-        let mut song =
-            json!({"title":"Заголовок", "verse1":part,"chorus":part,"verse2":part,"bridge":part});
+        let mut song = json!({"about":"Замысел песни","title":"Заголовок", "verse1":part,"chorus":part,"verse2":part,"bridge":part});
         assert!(format_lyrics(&song.to_string(), Some("Russian")).is_err());
         for key in ["verse1", "verse2", "chorus", "bridge"] {
             song[key] = json!(part.map(|line| format!("{key} {line}")));
@@ -568,6 +750,10 @@ mod tests {
         assert_eq!(text.matches("[Chorus]").count(), 3);
         assert_eq!(text.matches("[Verse]").count(), 2);
         assert_eq!(text.matches("[Bridge]").count(), 1);
+        assert!(!text.contains("Замысел"));
+        let idea = song["about"].take();
+        assert!(format_lyrics(&song.to_string(), Some("Russian")).is_err());
+        song["about"] = idea;
         song["chorus"][0] = json!("[Instrumental]");
         assert!(format_lyrics(&song.to_string(), Some("Russian")).is_err());
         assert!(format_lyrics("{}", Some("Russian")).is_err());

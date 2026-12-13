@@ -1,6 +1,6 @@
 import '@fontsource-variable/onest'
 import './style.css'
-import { invoke, isTauri } from '@tauri-apps/api/core'
+import { Channel, invoke, isTauri } from '@tauri-apps/api/core'
 import {
   createElement,
   Check,
@@ -9,6 +9,8 @@ import {
   Clock3,
   Unplug,
   Copy,
+  Download,
+  LoaderCircle,
   Languages,
   AudioLines,
   Radio,
@@ -178,17 +180,51 @@ const setIcon = (el: HTMLElement, name: string, node: IconNode, title = name) =>
   el.dataset.ready = 'true'
 }
 let timer: number
-function toast(text: string) {
+function toast(text: string, duration = 2600) {
   show($('#toast'), text)
   $('#toast').hidden = false
   clearTimeout(timer)
-  timer = window.setTimeout(() => ($('#toast').hidden = true), 2600)
+  timer = window.setTimeout(() => ($('#toast').hidden = true), duration)
 }
 function slider(el: HTMLInputElement, value: number) {
   el.value = String(value)
   el.style.setProperty('--value', ((value - +el.min) / (+el.max - +el.min)) * 100 + '%')
 }
 const liked = (track: Track) => s.likes.some((t) => track.id === t.id)
+
+const saving = new Set<string>()
+function saveButton(button: HTMLButtonElement, track: Track | null) {
+  const pending = !!track && saving.has(track.id)
+  const action = pending ? 'Сохраняем' : 'Сохранить трек'
+  const label = track ? `${action} «${track.title}»` : 'Сохранить трек'
+  setIcon(button, label, pending ? LoaderCircle : Download, track ? label : 'Сначала включите радио')
+  button.disabled = !track || pending
+  button.setAttribute('aria-busy', String(pending))
+  button.dataset.track = track?.id ?? ''
+  button.onclick = track ? () => saveTrack(track) : null
+}
+
+async function saveTrack(track: Track) {
+  if (saving.has(track.id)) return
+  const update = () => {
+    for (const button of document.querySelectorAll<HTMLButtonElement>('.save-track')) {
+      if (button.dataset.track === track.id) saveButton(button, track)
+    }
+  }
+  saving.add(track.id)
+  update()
+  try {
+    const progress = new Channel<string>()
+    progress.onmessage = (message) => toast(message, 4500)
+    const path = await invoke<string | null>('save_track', { id: track.id, progress })
+    if (path) toast('Трек сохранён · ' + path, 5500)
+  } catch (error) {
+    toast(String(error), 5500)
+  } finally {
+    saving.delete(track.id)
+    update()
+  }
+}
 
 // Keep the current action and feedback in reach when browsing the lower rows.
 const dock = $('#dock')
@@ -216,7 +252,7 @@ function library() {
   if (!items.length) {
     list.innerHTML =
       tab === 'likes'
-        ? `<div class="empty">${icon(Heart)}<b>Здесь будут любимые треки</b><p>Нажмите на сердце в плеере, чтобы сохранить трек и настроить радио под свой вкус.</p></div>`
+        ? `<div class="empty">${icon(Heart)}<b>Здесь будут любимые треки</b><p>Нажмите на сердце в плеере, чтобы добавить трек в избранное и настроить радио под свой вкус.</p></div>`
         : `<div class="empty">${icon(Headphones)}<b>Эфир ещё не начался</b><p>Включите радио, и здесь появятся последние 12 треков.</p></div>`
     registerCovers()
     return
@@ -231,10 +267,12 @@ function library() {
       <span class="preview"><img src="/art/${w.id}.webp" data-art="${w.id}" alt=""/>
       <canvas class="scene" aria-hidden="true"></canvas></span>${icon(active && s.playing ? Pause : Play)}
       <span><b></b><small>${w.name} · ${mood(t.tune.mood).name} · ${t.bpm} BPM${t.vocal ? ' · Вокал' : ''}</small></span>
-    </button><button class="plain favourite" aria-pressed="${liked(t)}">${icon(Heart)}</button>`
+    </button><button class="plain save-track"></button>
+    <button class="plain favourite" aria-pressed="${liked(t)}">${icon(Heart)}</button>`
       const play = item.querySelector('button')!
       play.querySelector('b')!.textContent = t.title
       play.onclick = () => (active ? send({ type: 'toggle' }) : send({ type: 'replay', id: t.id }))
+      saveButton(item.querySelector<HTMLButtonElement>('.save-track')!, t)
       const heart = item.querySelector<HTMLButtonElement>('.favourite')!
       heart.setAttribute('aria-label', liked(t) ? 'Убрать из избранного' : 'В избранное')
       heart.onclick = () => like(t)
@@ -287,6 +325,7 @@ function render() {
   heart.setAttribute('aria-pressed', String(!!current && liked(current)))
   heart.title = !current ? 'Сначала включите радио' : liked(current) ? 'Убрать из избранного' : 'В избранное'
   heart.setAttribute('aria-label', heart.title)
+  saveButton($('#save-track'), current)
   $<HTMLButtonElement>('#skip').disabled = !current
   $('.track').hidden = !current && !starting
   $('#progress').hidden = !current

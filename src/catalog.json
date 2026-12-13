@@ -2,6 +2,7 @@
   "waves": [
     {
       "id": "city", "name": "Ночной город", "genre": "Synthwave · Retrowave",
+      "languages": ["English", "Russian", "Japanese"],
       "sound": "Neon 1980s synthwave and cinematic retrowave, nocturnal city lights, analog bass and vintage drum machines",
       "bpm": 104, "instruments": ["analog synth lead", "electric piano", "chorused guitar", "synth arpeggios"],
       "rhythms": ["pulsing sequencer", "syncopated bassline", "steady four-on-the-floor", "gated snare groove"],
@@ -9,6 +10,7 @@
     },
     {
       "id": "china", "name": "Древний Китай", "genre": "Гуцинь · Дицзы",
+      "languages": ["Mandarin Chinese", "Cantonese"],
       "sound": "Traditional ancient Chinese instrumental ensemble, guqin silk strings and bamboo flute, pentatonic shan shui melody with expressive slides, airy pauses and delicate ornaments, purely acoustic, no electronic instruments",
       "bpm": 80, "instruments": ["guqin zither harmonics", "guzheng glissandos", "pipa lute tremolo", "breathy xiao bamboo flute", "ornamented dizi flute"],
       "rhythms": ["flowing plucked-string patterns", "sparse wooden clappers", "soft Chinese hand drum accents", "breathing rubato phrasing"],
@@ -16,6 +18,7 @@
     },
     {
       "id": "morning", "name": "Тихое утро", "genre": "Lo-fi · Chillhop",
+      "languages": ["English", "Japanese", "Korean"],
       "sound": "Lo-fi hip hop, mellow chillhop beats, morning sunlight, warm tape saturation and jazz chords",
       "bpm": 83, "instruments": ["electric piano", "nylon guitar", "vibraphone", "felt piano"],
       "rhythms": ["swung hip hop beat", "brushed shuffle", "syncopated bassline", "half-time drums"],
@@ -23,6 +26,7 @@
     },
     {
       "id": "space", "name": "На орбите", "genre": "Ambient · Space",
+      "languages": [],
       "sound": "Expansive space ambient and atmospheric electronica, cosmic drones and ethereal evolving soundscapes",
       "bpm": 78, "instruments": ["glass bells", "analog synth lead", "synth arpeggios", "felt piano"],
       "rhythms": ["pulsing sequencer", "slow evolving swells", "half-time drums", "sparse electronic percussion"],
@@ -30,6 +34,7 @@
     },
     {
       "id": "jazz", "name": "Джаз-клуб", "genre": "Jazz · Soul",
+      "languages": ["English", "French", "Portuguese"],
       "sound": "Intimate live late-night jazz club session, smoky neo soul and acoustic upright bass, rich seventh chords",
       "bpm": 94, "instruments": ["tenor saxophone", "grand piano", "muted trumpet", "vibraphone"],
       "rhythms": ["brushed shuffle", "walking bass swing", "syncopated bassline", "bossa nova groove"],
@@ -37,6 +42,7 @@
     },
     {
       "id": "sea", "name": "У океана", "genre": "Tropical house · Chill",
+      "languages": ["Spanish", "Portuguese", "English"],
       "sound": "Tropical house and sunlit Balearic chill, deep round bass, summer beach at sunset",
       "bpm": 114, "instruments": ["steel drums", "nylon guitar", "electric piano", "marimba"],
       "rhythms": ["steady four-on-the-floor", "syncopated bassline", "bossa nova groove", "island hand percussion"],
@@ -44,6 +50,7 @@
     },
     {
       "id": "forest", "name": "В чаще леса", "genre": "Acoustic · Folk",
+      "languages": ["Russian", "English", "Swedish"],
       "sound": "Organic acoustic indie folk, misty pine forest and pastoral melodies, natural acoustic room",
       "bpm": 90, "instruments": ["fingerpicked acoustic guitar", "cello", "felt piano", "wooden flute"],
       "rhythms": ["lilting folk rhythm", "slow evolving swells", "brushed shuffle", "soft hand percussion"],
@@ -51,6 +58,7 @@
     },
     {
       "id": "road", "name": "Дальняя дорога", "genre": "Indie rock · Blues",
+      "languages": ["English", "Russian", "Spanish"],
       "sound": "Open highway indie rock and desert blues, vintage amplifiers, live drums and driving bass",
       "bpm": 118, "instruments": ["slide guitar", "chorused guitar", "electric piano", "overdriven electric guitar"],
       "rhythms": ["driving rock backbeat", "half-time drums", "blues shuffle", "syncopated bassline"],

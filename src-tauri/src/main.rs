@@ -1,10 +1,12 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 mod ace;
+mod llama;
+mod lyrics;
 mod meter;
 mod music;
 mod player;
 
-use music::{Profile, Tune};
+use music::{Profile, Tune, Vocals};
 use player::Shared;
 use serde::Deserialize;
 use serde_json::{json, Value};
@@ -26,6 +28,7 @@ enum Action {
     Like { id: String },
     Volume { value: u8 },
     Personal { value: bool },
+    Vocals { value: Vocals },
     Animations { value: bool },
     Covers { value: bool },
     Fade { value: u8 },
@@ -54,6 +57,7 @@ fn control(state: State<'_, Shared>, action: Action) -> Result<(), String> {
         Action::Like { id } => r.profile.like(&id)?,
         Action::Volume { value } => r.profile.volume = value.min(100),
         Action::Personal { value } => r.profile.personal = value,
+        Action::Vocals { value } => r.set_vocals(value),
         Action::Animations { value } => r.profile.animations = Some(value),
         Action::Covers { value } => r.profile.covers = Some(value),
         Action::Fade { value } => r.profile.fade = value.clamp(1, 10),
@@ -95,7 +99,7 @@ fn snapshot(state: State<'_, Shared>) -> Value {
     json!({
         "playing":r.playing,"online":r.online,"phase":r.phase,"error":message,
         "volume":p.volume,"fade":p.fade,"personal":p.personal,"tune":p.tune,
-        "animations": p.animations, "covers": p.covers,
+        "animations": p.animations, "covers": p.covers, "vocals":p.vocals,
         "likes":p.likes,"history":p.history,
         "current":current.map(|c|&c.track),
         "position":current.map_or(0.,|c|c.position()),
@@ -137,7 +141,13 @@ fn persist(state: Shared, path: PathBuf) {
 
 fn main() {
     let app = tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![control, snapshot, levels])
+        .invoke_handler(tauri::generate_handler![
+            control,
+            snapshot,
+            levels,
+            lyrics::local_models,
+            ace::song_lyrics
+        ])
         .build(tauri::generate_context!())
         .expect("Не удалось запустить ACE Radio");
     let dir = app.path().app_data_dir().unwrap();

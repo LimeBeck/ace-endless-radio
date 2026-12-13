@@ -1,4 +1,4 @@
-use rand::Rng;
+use rand::{prelude::IndexedRandom, Rng};
 use serde::{Deserialize, Serialize};
 use std::sync::LazyLock;
 
@@ -11,16 +11,20 @@ struct Catalog {
 #[derive(Deserialize)]
 struct Wave {
     id: String,
+    name: String,
     bpm: i32,
     sound: String,
     instruments: Vec<String>,
     rhythms: Vec<String>,
     titles: Vec<String>,
+    #[serde(default)]
+    languages: Vec<String>,
 }
 
 #[derive(Deserialize)]
 struct Mood {
     id: String,
+    name: String,
     offset: i32,
     sound: String,
 }
@@ -33,6 +37,49 @@ static CATALOG: LazyLock<Catalog> = LazyLock::new(|| {
 pub struct Tune {
     pub wave: String,
     pub mood: String,
+}
+
+#[derive(Clone, Copy, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum VocalMode {
+    Always,
+    #[default]
+    Never,
+    Sometimes,
+}
+
+// A vocal track with no language restriction leaves the choice to the model.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+pub struct Vocal {
+    pub language: Option<String>,
+}
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(default)]
+pub struct Vocals {
+    pub mode: VocalMode,
+    // Empty means the smallest installed local text model.
+    pub model: String,
+}
+
+impl Vocals {
+    fn choose(&self, languages: &[String], rng: &mut impl Rng) -> Option<Vocal> {
+        let sing = match self.mode {
+            VocalMode::Never => false,
+            VocalMode::Always => true,
+            VocalMode::Sometimes => rng.random_ratio(1, 3),
+        };
+        sing.then(|| Vocal {
+            language: languages.choose(rng).cloned(),
+        })
+    }
+
+    pub fn accepts(&self, track: &Track) -> bool {
+        match track.vocal {
+            Some(_) => self.mode != VocalMode::Never,
+            None => self.mode != VocalMode::Always,
+        }
+    }
 }
 
 impl Tune {
@@ -52,10 +99,12 @@ pub struct Track {
     pub bpm: i32,
     pub seed: u32,
     pub personal: bool,
+    #[serde(default)]
+    pub vocal: Option<Vocal>,
 }
 
 impl Track {
-    pub fn caption(&self) -> String {
+    fn station(&self) -> (&Wave, &Mood) {
         let wave = CATALOG
             .waves
             .iter()
@@ -66,10 +115,32 @@ impl Track {
             .iter()
             .find(|m| m.id == self.tune.mood)
             .unwrap();
+        (wave, mood)
+    }
+
+    pub fn theme(&self) -> String {
+        let (wave, mood) = self.station();
         format!(
-            "Instrumental, no vocals. {}. {}. Featured {}, {}, {} BPM. Evolving melodic arrangement with a smooth intro and outro.",
-            wave.sound, mood.sound, self.instrument, self.rhythm, self.bpm
+            "«{}». Место действия — {}. Настроение — {}",
+            self.title, wave.name, mood.name
         )
+    }
+
+    pub fn caption(&self) -> String {
+        let (wave, mood) = self.station();
+        let style = match &self.vocal {
+            Some(song) => {
+                let sound = wave.sound.replace("instrumental ensemble", "ensemble");
+                let vocal = match &song.language {
+                    None => "expressive lead vocals".to_owned(),
+                    Some(lang) => format!("expressive lead vocals sung in {lang}"),
+                };
+                format!("Song with {vocal}, clear verses and a memorable chorus. {sound}")
+            }
+            None => format!("Instrumental, no vocals. {}", wave.sound),
+        };
+        format!("{style}. {}. Featured {}, {}, {} BPM. Evolving melodic arrangement with a smooth intro and outro.",
+            mood.sound, self.instrument, self.rhythm, self.bpm)
     }
 }
 
@@ -88,6 +159,7 @@ pub struct Owned {
 #[serde(default)]
 pub struct Profile {
     pub tune: Tune,
+    pub vocals: Vocals,
     pub personal: bool,
     pub volume: u8,
     pub animations: Option<bool>,
@@ -106,6 +178,7 @@ impl Default for Profile {
                 mood: "dream".into(),
             },
             personal: true,
+            vocals: Vocals::default(),
             volume: 65,
             animations: None,
             covers: None,
@@ -193,11 +266,17 @@ impl Profile {
         Track {
             id: String::new(),
             tune: self.tune.clone(),
-            title: titles[rng.random_range(0..titles.len())].clone(),
+            title: titles
+                .choose(rng)
+                .copied()
+                .or_else(|| wave.titles.choose(rng))
+                .unwrap_or(&wave.name)
+                .clone(),
             instrument: wave.instruments[choose(&instruments, rng.random())].clone(),
             rhythm: wave.rhythms[choose(&rhythms, rng.random())].clone(),
             bpm: (tempo / total).round() as i32 + rng.random_range(-6..=6),
             seed: rng.random_range(1..=i32::MAX as u32),
+            vocal: self.vocals.choose(&wave.languages, rng),
             personal: total > 2.0 || instruments.iter().chain(&rhythms).any(|&w| w > 1.0),
         }
     }
@@ -207,6 +286,61 @@ impl Profile {
 mod tests {
     use super::*;
     use rand::{rngs::StdRng, SeedableRng};
+
+    #[test]
+    fn older_profiles_keep_instrumental_history() {
+        let mut profile = Profile::default();
+        let track = profile.generate(&mut rand::rng());
+        profile.played(track.clone());
+        let mut data = serde_json::to_value(profile).unwrap();
+        data.as_object_mut().unwrap().remove("vocals");
+        data["history"][0].as_object_mut().unwrap().remove("vocal");
+        let restored: Profile = serde_json::from_value(data).unwrap();
+        assert_eq!(restored.vocals.mode, VocalMode::Never);
+        assert_eq!(restored.history[0], track);
+    }
+
+    #[test]
+    fn singing_respects_modes_and_station() {
+        let mut p = Profile::default();
+        p.tune.wave = "china".into();
+        let mut rng = StdRng::seed_from_u64(33);
+        assert!(p.generate(&mut rng).caption().starts_with("Instrumental"));
+        p.vocals.mode = VocalMode::Always;
+        let song = p.generate(&mut rng);
+        assert!(song.caption().contains("lead vocals"));
+        assert!(!song.caption().contains("instrumental"));
+        for wave in &CATALOG.waves {
+            p.tune.wave.clone_from(&wave.id);
+            for _ in 0..32 {
+                let t = p.generate(&mut rng);
+                match &t.vocal.as_ref().unwrap().language {
+                    Some(lang) => {
+                        assert!(wave.languages.contains(lang));
+                        assert!(t.caption().contains(&format!("sung in {lang}")));
+                    }
+                    None => assert!(wave.languages.is_empty()),
+                }
+            }
+        }
+        let languages = ["Japanese".into(), "English".into(), "Italian".into()];
+        let picked: std::collections::HashSet<_> = (0..100)
+            .map(|_| {
+                p.vocals
+                    .choose(&languages, &mut rng)
+                    .unwrap()
+                    .language
+                    .unwrap()
+            })
+            .collect();
+        assert_eq!(picked.len(), languages.len());
+        assert!(p.vocals.choose(&[], &mut rng).unwrap().language.is_none());
+        p.vocals.mode = VocalMode::Sometimes;
+        let count = (0..3000)
+            .filter(|_| p.vocals.choose(&[], &mut rng).is_some())
+            .count();
+        assert!((900..1100).contains(&count));
+    }
 
     #[test]
     fn likes_reweight_and_unlike_restores_baseline() {

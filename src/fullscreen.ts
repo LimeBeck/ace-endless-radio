@@ -77,7 +77,7 @@ export function initFullscreen(desktop: boolean, dialog: HTMLDialogElement, repo
   }
   window.addEventListener('keydown', (e) => {
     if (active) reveal()
-    if (dialog.open || e.altKey || e.metaKey || e.ctrlKey) return
+    if (document.querySelector('dialog[open]') || e.altKey || e.metaKey || e.ctrlKey) return
     if (e.key === 'F11' || (active && e.key === 'Escape')) {
       e.preventDefault()
       if (!e.repeat) void change()

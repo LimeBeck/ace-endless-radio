@@ -1,5 +1,5 @@
 use crate::meter::Meter;
-use crate::music::{Profile, Track, Tune};
+use crate::music::{Profile, Track, Tune, Vocals};
 use rodio::{OutputStreamBuilder, Source};
 use std::{
     sync::{Arc, Mutex},
@@ -95,6 +95,27 @@ pub struct Radio {
 }
 
 impl Radio {
+    pub fn set_vocals(&mut self, vocals: Vocals) {
+        if self.profile.vocals == vocals {
+            return;
+        }
+        // Preserve the stream on air and explicit replays. Only discard an
+        // incompatible auto-generated successor or an unfinished lyric request.
+        if self.replay.is_none()
+            && (matches!(self.phase, "lyrics" | "request" | "retry") && self.next.is_none()
+                || self
+                    .next
+                    .as_ref()
+                    .is_some_and(|c| !vocals.accepts(&c.track)))
+        {
+            self.next = None;
+            self.epoch += 1;
+            self.phase = "waiting";
+            self.error.clear();
+        }
+        self.profile.vocals = vocals;
+    }
+
     pub fn tune(&mut self, tune: Tune, replay: Option<Track>) -> Result<(), String> {
         if !tune.valid() {
             return Err("Неизвестная волна или настроение".into());
@@ -290,6 +311,33 @@ mod tests {
         clip.pcm = vec![value; HZ * 5];
         clip.done = true;
         clip
+    }
+
+    #[test]
+    fn vocal_change_preserves_current_and_requested_replays() {
+        let mut radio = Radio {
+            current: Some(clip("playing", 0.5)),
+            next: Some(clip("queued", 0.3)),
+            playing: true,
+            ..Default::default()
+        };
+        let always = Vocals {
+            mode: crate::music::VocalMode::Always,
+            ..Default::default()
+        };
+        radio.set_vocals(always.clone());
+        assert_eq!(radio.current.as_ref().unwrap().track.id, "playing");
+        assert!(radio.playing && radio.next.is_none());
+        assert_eq!(radio.epoch, 1);
+        radio.phase = "lyrics";
+        radio.set_vocals(Vocals::default());
+        assert_eq!(radio.epoch, 2);
+        let replay = clip("saved", 0.1);
+        radio.replay = Some(replay.track.clone());
+        radio.next = Some(replay);
+        radio.set_vocals(always);
+        assert_eq!(radio.next.unwrap().track.id, "saved");
+        assert_eq!(radio.epoch, 2);
     }
 
     #[test]

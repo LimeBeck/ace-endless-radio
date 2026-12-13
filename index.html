@@ -44,7 +44,10 @@
         <div class="hero-content">
           <div class="label"><i data-icon="AudioLines"></i><span id="air">Моя волна</span></div>
           <h1 id="title">Ночной город</h1>
-          <div class="subtitle" id="details"></div>
+          <div class="subtitle">
+            <span id="details"></span>
+            <button id="lyrics" hidden>Текст песни</button>
+          </div>
           <div class="controls">
             <button id="play" class="round" aria-label="Включить радио" title="Включить радио (Пробел)">
               <i data-icon="Play"></i>
@@ -79,17 +82,7 @@
           <div id="moods" role="group" aria-label="Настроение"></div>
         </section>
         <section>
-          <div class="row">
-            <h2>Тематические волны</h2>
-            <div class="arrows">
-              <button id="prev" class="round" aria-label="Волны слева">
-                <i data-icon="ChevronLeft"></i>
-              </button>
-              <button id="next" class="round" aria-label="Волны справа">
-                <i data-icon="ChevronRight"></i>
-              </button>
-            </div>
-          </div>
+          <h2>Тематические волны</h2>
           <div id="waves" role="group" aria-label="Тематические волны"></div>
         </section>
       </div>
@@ -102,6 +95,27 @@
       <div class="row">
         <h2 id="dialog-title">Настройки</h2>
         <button class="plain" id="close" aria-label="Закрыть"><i data-icon="X"></i></button>
+      </div>
+      <div class="setting" id="vocals">
+        <strong id="vocals-label">Вокал в треках</strong>
+        <div class="modes" role="radiogroup" aria-labelledby="vocals-label">
+          <label><input type="radio" name="vocals" value="always" /><span>Всегда</span></label>
+          <label><input type="radio" name="vocals" value="never" checked /><span>Никогда</span></label>
+          <label><input type="radio" name="vocals" value="sometimes" /><span>Иногда</span></label>
+        </div>
+        <div id="song-settings" hidden>
+          <label
+            >Модель для текста<select id="model">
+              <option value="">Авто</option>
+            </select></label
+          >
+          <div class="models-info">
+            <span id="models-status" role="status"></span>
+            <button id="refresh-models" title="Обновить список моделей" aria-label="Обновить список моделей">
+              <i data-icon="RefreshCw"></i>
+            </button>
+          </div>
+        </div>
       </div>
       <div class="setting">
         <label for="personal">Учитывать мои лайки</label>
@@ -130,6 +144,13 @@
           генерации текущий трек зацикливается.
         </p>
       </div>
+    </dialog>
+    <dialog id="song" aria-labelledby="song-title">
+      <div class="row">
+        <h2 id="song-title"></h2>
+        <button class="plain" id="close-song" aria-label="Закрыть"><i data-icon="X"></i></button>
+      </div>
+      <div id="words" aria-live="polite"></div>
     </dialog>
     <div id="toast" role="status" hidden></div>
   </body>

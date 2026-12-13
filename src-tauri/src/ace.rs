@@ -1,5 +1,5 @@
 // ACE Music V1 Flash local API. Never fall back to a cloud endpoint.
-use crate::music::{Owned, Track};
+use crate::music::{Owned, Track, VocalMode};
 use crate::player::{Clip, Shared, RATE};
 use serde_json::{json, Value};
 use std::{
@@ -21,6 +21,30 @@ struct Ace {
 
 fn session_id(id: &str) -> bool {
     id.len() == 32 && id.bytes().all(|v| v.is_ascii_hexdigit())
+}
+
+#[tauri::command]
+pub async fn song_lyrics(id: String, state: tauri::State<'_, Shared>) -> Result<String> {
+    if !session_id(&id)
+        || !state
+            .lock()
+            .unwrap()
+            .profile
+            .find(&id)
+            .is_some_and(|t| t.vocal.is_some())
+    {
+        return Err("Нет текста для этой записи".into());
+    }
+    tauri::async_runtime::spawn_blocking(move || {
+        let song = Ace::new().get(&format!("/sessions/{id}"))?;
+        song["options"]["lyrics"]
+            .as_str()
+            .filter(|s| !s.is_empty())
+            .map(str::to_owned)
+            .ok_or_else(|| "В ACE нет текста этой песни".into())
+    })
+    .await
+    .map_err(|_| "Не удалось открыть текст")?
 }
 
 fn port() -> u16 {
@@ -132,18 +156,18 @@ impl Ace {
         lookup(&lib).ok_or("Не удалось создать раздел ACE Radio".into())
     }
 
-    fn request(track: &Track, workspace: &str) -> Value {
+    fn request(track: &Track, workspace: &str, lyrics: &str) -> Value {
         // Omit duration entirely so ACE plans the length of each song.
         json!({
-            "caption": track.caption(), "lyrics": "",
+            "caption": track.caption(), "lyrics": lyrics,
             "seed": track.seed, "bpm":track.bpm, "streaming":true,
             "workspace":workspace
         })
     }
 
-    fn create(&self, track: &mut Track) -> Result<Owned> {
+    fn create(&self, track: &mut Track, lyrics: &str) -> Result<Owned> {
         let workspace = self.workspace()?;
-        let song = self.post("/sessions", Self::request(track, &workspace))?;
+        let song = self.post("/sessions", Self::request(track, &workspace, lyrics))?;
         let id = song["id"]
             .as_str()
             .filter(|id| session_id(id))
@@ -355,7 +379,35 @@ fn disposable(item: &Owned, song: &Value, lib: &Value) -> bool {
 
 fn produce(ace: &Ace, state: &Shared, mut track: Track, replay: bool, epoch: u64) -> Result<()> {
     if !replay {
-        let owned = ace.create(&mut track)?;
+        let mut lyrics = String::new();
+        if track.vocal.is_some() {
+            let settings = {
+                let mut r = state.lock().unwrap();
+                if r.epoch != epoch || r.closing {
+                    return Ok(());
+                }
+                r.phase = "lyrics";
+                r.profile.vocals.clone()
+            };
+            let result = crate::lyrics::write_song(&track, &settings.model, || {
+                let r = state.lock().unwrap();
+                r.epoch != epoch || r.closing
+            });
+            let mut r = state.lock().unwrap();
+            if r.epoch != epoch || r.closing || !r.playing {
+                return Ok(());
+            }
+            match result {
+                Ok(text) => lyrics = text,
+                Err(e) if settings.mode == VocalMode::Sometimes => {
+                    track.vocal = None;
+                    r.error = format!("{e} Продолжаем без вокала.");
+                }
+                Err(e) => return Err(e),
+            }
+            r.phase = "request";
+        }
+        let owned = ace.create(&mut track, &lyrics)?;
         let mut r = state.lock().unwrap();
         r.profile.owned.push(owned);
         r.dirty = true;
@@ -523,11 +575,20 @@ mod tests {
     use super::*;
     #[test]
     fn radio_lets_ace_plan_each_tracks_duration() {
-        let t = crate::music::Profile::default().generate(&mut rand::rng());
-        let request = Ace::request(&t, "radio");
+        let mut t = crate::music::Profile::default().generate(&mut rand::rng());
+        let request = Ace::request(&t, "radio", "");
+        assert_eq!(request["lyrics"], "");
         assert!(request.get("duration").is_none());
         assert!(request.get("max_duration").is_none());
         assert_eq!(request["streaming"], true);
+        t.vocal = Some(crate::music::Vocal {
+            language: Some("Russian".into()),
+        });
+        let text = "[Verse]\nСтрока для проверки";
+        let vocal = Ace::request(&t, "radio", text);
+        assert_eq!(vocal["lyrics"], text);
+        assert!(vocal.get("duration").is_none());
+        assert_eq!(vocal["streaming"], true);
     }
 
     #[test]
@@ -632,9 +693,21 @@ mod tests {
     #[test]
     #[ignore = "uses an installed ACE Music service and GPU"]
     fn live_ace() {
+        test_live_song(VocalMode::Never);
+    }
+
+    #[test]
+    #[ignore = "uses a local language model, ACE Music and GPU"]
+    fn live_vocal_ace() {
+        test_live_song(VocalMode::Always);
+    }
+
+    fn test_live_song(mode: VocalMode) {
         let ace = Ace::new();
         assert_eq!(ace.info().unwrap()["readiness"], "ready");
         let state = Shared::default();
+        state.lock().unwrap().playing = true;
+        state.lock().unwrap().profile.vocals.mode = mode;
         let t = state.lock().unwrap().profile.generate(&mut rand::rng());
         produce(&ace, &state, t, false, 0).unwrap();
         let item = {
@@ -645,11 +718,16 @@ mod tests {
             c.track
         };
         let path = format!("/sessions/{}", item.id);
-        assert_eq!(ace.get(&path).unwrap()["song"]["title"], item.title);
+        let session = ace.get(&path).unwrap();
+        assert_eq!(session["song"]["title"], item.title);
         produce(&ace, &state, item, true, 0).unwrap();
         state.lock().unwrap().next.take();
         clean(&ace, &state);
         assert!(state.lock().unwrap().profile.owned.is_empty());
         assert!(ace.get(&path).is_err());
+        if mode == VocalMode::Always {
+            let lyrics = session["options"]["lyrics"].as_str().unwrap();
+            assert!(lyrics.contains("[Chorus]") && lyrics.contains("[Verse]"));
+        }
     }
 }

@@ -82,7 +82,6 @@ nav,
 .controls,
 .label,
 .row,
-.arrows,
 .entry,
 #connection,
 #progress,
@@ -511,38 +510,16 @@ h2 {
 #moods button[aria-pressed='true'] svg {
   color: inherit;
 }
-.arrows {
-  gap: 10px;
-}
-.arrows .round {
-  width: 34px;
-  height: 34px;
-  background: #202024;
-  border: 1px solid #303034;
-}
-.arrows .round:disabled {
-  opacity: 0.45;
-}
-.arrows svg {
-  width: 18px;
-  height: 18px;
-}
 #waves {
   --count: 5;
   display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: calc((100% - (var(--count) - 1) * var(--gap)) / var(--count));
-  gap: var(--gap);
-  overflow-x: auto;
-  scroll-snap-type: x mandatory;
-  scrollbar-width: none;
-  padding: 16px 0 0;
-}
-#waves::-webkit-scrollbar {
-  display: none;
+  grid-template-columns: repeat(var(--count), minmax(0, 1fr));
+  gap: calc(var(--gap) + 6px) var(--gap);
+  padding: 16px 0 12px;
 }
 #waves button {
-  scroll-snap-align: start;
+  align-self: start;
+  overflow-wrap: anywhere;
   text-align: left;
   display: block;
   min-width: 0;
@@ -625,6 +602,11 @@ h2 {
 #waves button[aria-pressed='true'] b,
 .entry.active b {
   color: var(--accent);
+}
+#waves button > span {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 #waves button > span,
 .entry small {
@@ -840,9 +822,6 @@ input[role='switch']:checked:before {
   }
 }
 @media (max-width: 940px) {
-  #waves {
-    --count: 4;
-  }
   .hero {
     border-radius: 19px;
   }
@@ -1113,5 +1092,154 @@ body:not(.immersive) #fullscreen svg:last-of-type,
   .immersive .track {
     left: 5vw;
     width: 90vw;
+  }
+}
+
+/* Local vocals and song text */
+.subtitle {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: 100%;
+}
+#details {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#lyrics {
+  font-size: 0.86em;
+  color: var(--accent);
+  border-bottom: 1px solid currentColor;
+  white-space: nowrap;
+}
+dialog {
+  max-height: 94vh;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #4a4a52 transparent;
+}
+#options .setting {
+  padding-top: 16px;
+  margin-top: 16px;
+}
+#vocals {
+  grid-template-columns: 1fr;
+}
+.modes {
+  display: flex;
+  padding: 4px;
+  border-radius: 13px;
+  border: 1px solid #35353c;
+  background: #101012;
+}
+.modes label {
+  flex: 1;
+  position: relative;
+}
+.modes input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  cursor: pointer;
+}
+.modes span {
+  display: block;
+  text-align: center;
+  font-size: 14px;
+  padding: 9px 4px;
+  color: #c4c4cc;
+  border-radius: 9px;
+}
+.modes label:hover span {
+  background: #29292e;
+}
+.modes input:checked + span {
+  background: var(--accent);
+  color: #151912;
+}
+.modes input:focus-visible + span {
+  outline: 2px solid white;
+  outline-offset: 1px;
+}
+#song-settings {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px 12px;
+  padding-top: 4px;
+}
+#song-settings label {
+  font-size: 13px;
+  color: #c7c7d0;
+}
+#song-settings select {
+  width: 100%;
+  display: block;
+  margin-top: 6px;
+  border: 1px solid #404047;
+  color: #fafafa;
+  font: inherit;
+  font-size: 14px;
+  background: #27272c;
+  padding: 9px;
+  border-radius: 10px;
+  cursor: pointer;
+  text-overflow: ellipsis;
+}
+#song-settings select:focus-visible {
+  outline: 2px solid var(--accent);
+}
+.models-info {
+  grid-column: 1/-1;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 13px;
+  color: #aaaab5;
+}
+#refresh-models {
+  width: 28px;
+  height: 28px;
+  flex: none;
+}
+#refresh-models svg {
+  width: 16px;
+  height: 16px;
+}
+#refresh-models:hover {
+  color: var(--accent);
+}
+#refresh-models:disabled svg {
+  animation: spin 1s linear infinite;
+}
+#words {
+  white-space: pre-wrap;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+  margin-top: 18px;
+  color: #e1e1e7;
+}
+#song .row {
+  position: sticky;
+  top: -26px;
+  margin-top: -26px;
+  padding: 20px 0 10px;
+  background: #19191d;
+}
+@media (max-height: 760px) {
+  #options {
+    padding-block: 15px;
+  }
+  #options .setting {
+    padding-top: 10px;
+    margin-top: 10px;
+    gap: 7px;
+  }
+  #options .setting p {
+    font-size: 13px;
+    line-height: 1.4;
   }
 }

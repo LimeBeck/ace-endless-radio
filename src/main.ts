@@ -16,14 +16,13 @@ import {
   Volume1,
   X,
   MoonStar,
-  ChevronRight,
-  ChevronLeft,
   Sun,
   Zap,
   CloudRain,
   Leaf,
   Scan,
   Headphones,
+  RefreshCw,
   Maximize,
   Minimize,
   type IconNode,
@@ -32,9 +31,17 @@ import { waves, moods } from './catalog.json'
 import { animateMusic } from './visualizer'
 import { enableCovers, registerCovers } from './covers'
 import { initFullscreen } from './fullscreen'
+import { initVocals, type Vocals } from './vocals'
 
 type Tune = { wave: string; mood: string }
-type Track = { id: string; title: string; tune: Tune; bpm: number; personal: boolean }
+type Track = {
+  id: string
+  title: string
+  tune: Tune
+  bpm: number
+  personal: boolean
+  vocal: { language: string | null } | null
+}
 type Snapshot = {
   tune: Tune
   playing: boolean
@@ -43,6 +50,7 @@ type Snapshot = {
   phase: string
   volume: number
   personal: boolean
+  vocals: Vocals
   animations: boolean | null
   covers: boolean | null
   fade: number
@@ -61,6 +69,7 @@ const $ = <T extends HTMLElement = HTMLElement>(query: string) => document.query
 const input = (id: string) => $<HTMLInputElement>('#' + id)
 const icon = (node: IconNode) => createElement(node, { 'aria-hidden': 'true' }).outerHTML
 const icons = {
+  RefreshCw,
   Maximize,
   Minimize,
   AudioLines,
@@ -72,8 +81,6 @@ const icons = {
   Settings,
   Volume2,
   X,
-  ChevronLeft,
-  ChevronRight,
 }
 const moodIcons: Record<string, IconNode> = {
   dream: MoonStar,
@@ -98,6 +105,7 @@ let s: Snapshot = {
   phase: '',
   volume: 65,
   personal: true,
+  vocals: { mode: 'never', model: '' },
   animations: null,
   covers: null,
   fade: 5,
@@ -118,11 +126,10 @@ for (const el of document.querySelectorAll<HTMLElement>('[data-icon]')) {
 
 $('#moods').innerHTML = moods
   .map(
-    (m) => `<button data-mood="${m.id}" style="--tone:${m.color}">${icon(moodIcons[m.id])}${m.name}</button>`,
+    (m) => `<button data-mood="${m.id}" style="--tone:${m.color}">${icon(moodIcons[m.id] ?? AudioLines)}${m.name}</button>`,
   )
   .join('')
-const carousel = $('#waves')
-carousel.innerHTML = waves
+$('#waves').innerHTML = waves
   .map(
     (w) =>
       `<button data-wave="${w.id}">
@@ -184,7 +191,7 @@ function library() {
       item.innerHTML = `<button class="replay">
       <span class="preview"><img src="/art/${w.id}.webp" data-art="${w.id}" alt=""/>
       <canvas class="scene" aria-hidden="true"></canvas></span>${icon(active && s.playing ? Pause : Play)}
-      <span><b></b><small>${w.name} · ${mood(t.tune.mood).name} · ${t.bpm} BPM</small></span>
+      <span><b></b><small>${w.name} · ${mood(t.tune.mood).name} · ${t.bpm} BPM${t.vocal ? ' · Вокал' : ''}</small></span>
     </button><button class="plain favourite" aria-pressed="${liked(t)}">${icon(Heart)}</button>`
       const play = item.querySelector('button')!
       play.querySelector('b')!.textContent = t.title
@@ -199,6 +206,7 @@ function library() {
 }
 
 const phaseText: Record<string, string> = {
+  lyrics: 'Пишем текст песни',
   starting: 'Запускаем ACE Music',
   warming: 'Загружаем модели',
   queued: 'В очереди ACE',
@@ -228,6 +236,7 @@ function render() {
   }
   show($('#air'), starting ? phase : current ? (s.playing ? 'В эфире' : 'На паузе') : 'Моя волна')
   show($('#title'), station.name)
+  $('#lyrics').hidden = !current?.vocal
   const changing = s.changing && current
   show(
     $('#details'),
@@ -267,13 +276,15 @@ function render() {
       caption,
       loaded
         ? 'Далее · ' + s.pending!.title
-        : s.changing
-          ? 'Переключаем волну…'
-          : s.phase === 'queued'
-            ? 'В очереди ACE'
-            : s.phase === 'retry'
-              ? phase
-              : 'Готовим следующий трек…',
+        : s.phase === 'lyrics'
+          ? 'Пишем текст песни…'
+          : s.changing
+            ? 'Переключаем волну…'
+            : s.phase === 'queued'
+              ? 'В очереди ACE'
+              : s.phase === 'retry'
+                ? phase
+                : 'Готовим следующий трек…',
     )
   } else show(caption, '')
   const volume = s.volume
@@ -287,6 +298,7 @@ function render() {
   slider(input('volume'), volume)
   slider(input('fade'), s.fade)
   input('personal').checked = s.personal
+  vocals.render(s.vocals)
   const enabled = s.animations ?? !motion.matches
   input('animations').checked = enabled
   const covers = s.covers ?? !motion.matches
@@ -326,6 +338,7 @@ async function send(action: Record<string, unknown>) {
     if (action.type === 'tune') s.tune = action.tune as Tune
     else if (action.type === 'volume' || action.type === 'fade') s[action.type] = Number(action.value)
     else if (action.type === 'personal') s.personal = Boolean(action.value)
+    else if (action.type === 'vocals') s.vocals = action.value as Vocals
     else if (action.type === 'animations') s.animations = Boolean(action.value)
     else if (action.type === 'covers') s.covers = Boolean(action.value)
     else toast('Для воспроизведения откройте приложение ACE Radio')
@@ -380,21 +393,7 @@ for (const b of document.querySelectorAll<HTMLButtonElement>('button[data-wave]'
   b.onclick = async () => {
     await send({ type: 'tune', tune: { ...s.tune, wave: b.dataset.wave } })
     if (desktop && !s.playing) await send({ type: 'toggle' })
-    b.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' })
   }
-}
-function arrows() {
-  $<HTMLButtonElement>('#prev').disabled = carousel.scrollLeft < 2
-  $<HTMLButtonElement>('#next').disabled =
-    carousel.scrollLeft >= carousel.scrollWidth - carousel.clientWidth - 2
-}
-new ResizeObserver(arrows).observe(carousel)
-carousel.onscroll = arrows
-for (const [id, d] of [
-  ['prev', -1],
-  ['next', 1],
-] as const) {
-  $('#' + id).onclick = () => carousel.scrollBy({ left: d * carousel.clientWidth, behavior: 'smooth' })
 }
 for (const b of document.querySelectorAll<HTMLButtonElement>('nav button')) {
   b.onclick = () => {
@@ -407,22 +406,26 @@ for (const b of document.querySelectorAll<HTMLButtonElement>('nav button')) {
   }
 }
 const dialog = $<HTMLDialogElement>('#options')
+const vocals = initVocals(desktop, (value) => send({ type: 'vocals', value }))
+$('#lyrics').onclick = () => {
+  if (s.current?.vocal) void vocals.showLyrics(s.current)
+}
 initFullscreen(desktop, dialog, toast)
-$('#settings').onclick = () => dialog.showModal()
+$('#settings').onclick = () => {
+  dialog.showModal()
+  vocals.open()
+}
 $('#close').onclick = () => dialog.close()
 dialog.onclick = (e) => {
   if (e.target === dialog && !dialog.matches(':hover')) dialog.close()
 }
 window.onkeydown = (e) => {
-  if (dialog.open || e.repeat || e.altKey || e.metaKey || e.ctrlKey) return
+  if (document.querySelector('dialog[open]') || e.repeat || e.altKey || e.metaKey || e.ctrlKey) return
   if (e.code === 'Space' && !(e.target instanceof HTMLButtonElement && e.target.matches(':focus-visible'))) {
     e.preventDefault()
     send({ type: 'toggle' })
   }
 }
 render()
-refresh().then(() => {
-  const active = carousel.querySelector<HTMLElement>('[aria-pressed="true"]')
-  if (active) carousel.scrollLeft = active.offsetLeft - carousel.offsetLeft
-})
+void refresh()
 if (desktop) window.setInterval(refresh, 400)

@@ -4,9 +4,9 @@
 
 Pick a station and a mood. ACE Radio uses [ACE Music V1 Flash](https://github.com/ACE-Music/ACE-Music-V1-Flash) on your Linux computer to generate new music as you listen. It prepares the next track in the background and crossfades into it.
 
-https://github.com/user-attachments/assets/f24803fd-91e9-4d66-80ed-e5093dbee87f
+https://github.com/user-attachments/assets/64ebb5c9-f3aa-4c60-ad79-593a6ccc1814
 
-*“Cranes over the Yangtze” was generated on the Ancient China station in the Dreamy mood.* [Listen to the full track](docs/cranes-over-the-yangtze.mp3?raw=1) · [Download the demo](docs/ace-radio.mp4?raw=1)
+*“Cranes over the Yangtze” was generated on the Ancient China station in the Dreamy mood.* [Listen to the full track](docs/cranes-over-the-yangtze.mp3?raw=1) · [Download the demo](docs/ace-radio.en.mp4?raw=1)
 
 ## Start listening
 

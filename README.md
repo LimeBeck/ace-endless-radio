@@ -1,5 +1,9 @@
 # ACE Radio
 
+[![Latest release](https://img.shields.io/github/v/release/LimeBeck/ace-endless-radio)](https://github.com/LimeBeck/ace-endless-radio/releases/latest)
+[![Linux CI](https://github.com/LimeBeck/ace-endless-radio/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/LimeBeck/ace-endless-radio/actions/workflows/ci.yml)
+[![Linux x86-64](https://img.shields.io/badge/Linux-x86--64-326994?logo=linux&logoColor=white)](#system-requirements)
+
 [Русский](README.ru.md) · [Download for Linux](https://github.com/LimeBeck/ace-endless-radio/releases/latest) · [Build from source](docs/development.md)
 
 Pick a station and a mood. ACE Radio uses [ACE Music V1 Flash](https://github.com/ACE-Music/ACE-Music-V1-Flash) on your Linux computer to generate new music as you listen. It prepares the next track in the background and crossfades into it.
@@ -7,6 +11,18 @@ Pick a station and a mood. ACE Radio uses [ACE Music V1 Flash](https://github.co
 https://github.com/user-attachments/assets/64ebb5c9-f3aa-4c60-ad79-593a6ccc1814
 
 *“Cranes over the Yangtze” was generated on the Ancient China station in the Dreamy mood.* [Listen to the full track](docs/cranes-over-the-yangtze.mp3?raw=1) · [Download the demo](docs/ace-radio.en.mp4?raw=1)
+
+## What’s new in 0.2.0
+
+- [Prepare up to three tracks ahead](docs/player.md#tracks-ahead). Choose **Settings → Tracks ahead → 3** and wait for **3/3** to skip three times without waiting for generation.
+- [Search Favorites and History](docs/player.md#find-a-recording) by title, station or tempo. Use [media keys or a sleep timer](docs/player.md#sleep-timer-and-media-keys) to control playback.
+- Click **ACE Music** to [check the models, audio output and generation speed](docs/player.md#diagnostics).
+
+[All changes](CHANGELOG.md) · [Update the AppImage](docs/player.md#update-the-appimage)
+
+## System requirements
+
+The player runs on **Linux x86-64** with a graphical desktop and an audio output. For music generation, install ACE Music V1 Flash separately. Allow about **13 GB** for its models, plus space for the runtime and recordings. A supported NVIDIA or AMD GPU is recommended. The [ACE Music installation guide](https://github.com/ACE-Music/ACE-Music-V1-Flash/blob/main/docs/INSTALL.md) covers GPUs with 8 GB of VRAM and CPU options.
 
 ## Start listening
 
@@ -24,8 +40,6 @@ Switch between English and Russian in **Settings → Interface language**. Click
 
 Playback starts with instrumental music. To add vocals, [set up a local text model](docs/models.md) with Ollama or llama.cpp.
 
-In 0.2.0, prepare up to three tracks ahead, search Favorites and History, use your media keys, or set a sleep timer in Settings. Click **ACE Music** at the top of the window to [check the connection, models and audio output](docs/player.md#diagnostics).
-
 ## How a track is generated
 
 ```mermaid
@@ -37,7 +51,7 @@ flowchart TD
     Lyrics -->|Lyrics| ACE["ACE Music V1 Flash generates and streams audio"]
     Prompt --> ACE
     ACE -->|8 seconds buffered| Play["Start playback or crossfade"]
-    ACE -->|Generation complete| Next["Prepare the next track"]
+    ACE -->|Generation complete| Next["Prepare another track if the queue has room"]
 ```
 
 For songs, the model writes lyrics first and describes the music in a separate request. Replaying a track uses the original recording.

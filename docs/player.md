@@ -2,7 +2,9 @@
 
 [ACE Radio](../README.md) · [Русский](player.ru.md) · [Vocals and personalization](models.md)
 
-![ACE Radio showing the player, mood selector and station cards](ace-radio.en.png)
+![ACE Radio 0.2.0 playing Ancient China with three tracks ready and the sleep timer running](ace-radio.en.png)
+
+*The screenshots use sample data. Your devices, models and diagnostic readings will vary.*
 
 ## Tune in
 
@@ -16,6 +18,30 @@ Change the station or mood while listening and the current track keeps playing u
 
 In **Settings**, choose a crossfade from 1 to 10 seconds. **Interface language** switches between English and Russian. The first launch uses Russian on Russian-language systems and English elsewhere. The player remembers your choice. The station determines the [language of the vocals](models.md).
 
+## Version and GitHub
+
+Click the gear in the upper right and scroll to the bottom of **Settings**. Starting with 0.2.0, the last row shows the running version beside the player name. Click **GitHub** to open the [project repository](https://github.com/LimeBeck/ace-endless-radio) in your default browser. If the browser fails to open, copy the address that appears below the link.
+
+<details>
+<summary>Show all settings in version 0.2.0</summary>
+
+![Settings from the sleep timer and queue size down to the version number and GitHub link](settings.en.png)
+
+</details>
+
+## Update the AppImage
+
+1. Open the [latest release](https://github.com/LimeBeck/ace-endless-radio/releases/latest). Download the `.AppImage` and `.AppImage.sha256` files from that release into an empty folder. Keep their original names.
+2. In that folder, verify the checksum and make the download executable.
+
+   ```sh
+   sha256sum --check ./*.AppImage.sha256 && chmod +x ./*.AppImage
+   ```
+
+3. If verification succeeds, let any exports finish and quit the player. Replace the old AppImage at the same path to keep existing shortcuts working. Launch it and check the version in Settings.
+
+Replacing the AppImage preserves your settings, history and favorites in a separate [profile](#where-recordings-live). If you installed from source, follow the [local build instructions](development.md#install-locally-or-build-an-appimage).
+
 ## Save or replay
 
 Click the heart to add a track to **Favorites**. With **Use my favorites** enabled, future requests favor similar tempos, rhythms and instruments. **History** holds the last 12 distinct tracks. Replay an entry from either list to hear that recording, then continue on its station and mood.
@@ -26,13 +52,17 @@ Click the download arrow in the player or either list. Pick a destination and fo
 
 In **Settings → Tracks ahead**, choose 1 (default), 2 or 3. The current recording does not count toward this limit. To skip several times in a row, choose 3 and wait for **3/3** beside the next title. The counter shows how many tracks can start playing. At the default depth, the next title alone indicates readiness.
 
-The radio generates one track at a time and refills the queue after each switch. If the next track is still buffering, the current one keeps playing until the transition can begin. Three tracks lasting three minutes each use approximately 198 MiB of memory for audio alone.
+![The queue counter reads 2/3 beside the next track, Silk Strings](queue.en.png)
+
+**2/3** means you can skip twice while the radio prepares the third track. The radio generates one track at a time and refills the queue after each switch. If the next track is still buffering, the current one keeps playing until the transition can begin. Three tracks lasting three minutes each use approximately 198 MiB of memory for audio alone.
 
 Lowering the limit keeps the nearest tracks. Changing station or mood or replaying a recording replaces the queue. Tracks enter History only when playback begins. The depth setting survives restarts.
 
 ## Find a recording
 
 In Favorites or History, search by the displayed title, genre, station, mood, vocal language or tempo. Try `Tokyo 110` for tracks from Tokyo in the 80s at 110 BPM. Both English and Russian catalog labels work. Combine this with station, mood and vocal filters. The reset arrow clears the filters and query. **Show more** displays the next 50 results.
+
+![History shows two instrumental tracks matching “Tokyo 110”](search.en.png)
 
 ## Sleep timer and media keys
 
@@ -59,6 +89,8 @@ You can also double-click the cover or use its top-right button for full screen.
 ## Diagnostics
 
 Click **ACE Music** at the top of the window or **Settings → Diagnostics**. Check the service port, music model readiness, default audio output, selected text model and MPRIS connection. The checks do not start generation. Click **Check again** after making changes.
+
+![Diagnostics showing ACE Music, models, audio output, MPRIS, recording size and generation speed](diagnostics.en.png)
 
 Disk usage covers radio session folders under the standard ACE location `~/.local/share/acemusic/outputs/versions/`. It excludes model weights and exports. If any folder is inaccessible, the player reports that the total is unavailable.
 

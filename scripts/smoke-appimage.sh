@@ -4,10 +4,19 @@ set -euo pipefail
 image=$(realpath "${1:?Pass the path to the AppImage}")
 license=$(realpath "$(dirname "$0")/../LICENSE")
 work=$(mktemp -d)
-trap 'if [[ -n ${player:-} ]]; then kill "$player" 2>/dev/null || true; fi; rm -rf -- "$work"' EXIT
+cleanup() {
+    if [[ -n ${player:-} ]]; then
+        kill "$player" 2>/dev/null || true
+        wait "$player" 2>/dev/null || true
+    fi
+    rm -rf -- "$work"
+}
+trap cleanup EXIT
 cd "$work"
 export HOME="$work" XDG_DATA_HOME="$work/data" XDG_CONFIG_HOME="$work/config" XDG_CACHE_HOME="$work/cache"
 export GDK_BACKEND=x11
+# WebKit subprocesses can otherwise write shaders while the test removes HOME.
+export MESA_SHADER_CACHE_DISABLE=true
 "$image" --appimage-extract > /dev/null
 test -x squashfs-root/usr/bin/endless-radio
 resources="squashfs-root/usr/lib/Endless Radio"
@@ -39,3 +48,7 @@ mpris_call org.freedesktop.DBus.Properties.Get "$player_iface" Volume | grep -Fq
 mpris_call "$player_iface.Pause"
 mpris_call "$player_iface.Stop"
 mpris_call org.freedesktop.DBus.Properties.GetAll "$player_iface" | grep -Fq "Metadata"
+mpris_call org.mpris.MediaPlayer2.Quit
+timeout 15 tail --pid="$player" -f /dev/null
+wait "$player"
+player=

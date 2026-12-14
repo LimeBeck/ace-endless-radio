@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { readdirSync, readFileSync } from 'node:fs'
 import test from 'node:test'
-import { feedback, preferredLanguage, setLanguage, t } from '../src/i18n.ts'
+import { feedback, language, preferredLanguage, setLanguage, t } from '../src/i18n.ts'
 import { onAir } from '../src/onAir.ts'
 
 const read = (path) => readFileSync(new URL('../' + path, import.meta.url), 'utf8')
@@ -14,7 +14,9 @@ test('a saved language takes priority, and unsupported locales fall back to Engl
   assert.equal(preferredLanguage(null, 'ja-JP'), 'en')
 })
 
-test('both languages cover the HTML labels, tooltips and native feedback IDs', () => {
+test('both languages cover the HTML labels, tooltips and native feedback IDs', (context) => {
+  const previous = language
+  context.after(() => setLanguage(previous))
   const labels = [...read('index.html').matchAll(/data-(?:label|title|text)="(\w+)"/g)]
   const native = readdirSync(new URL('../src-tauri/src', import.meta.url))
     .filter((path) => path.endsWith('.rs'))
@@ -27,7 +29,9 @@ test('both languages cover the HTML labels, tooltips and native feedback IDs', (
   }
 })
 
-test('changing language updates a live transition and its error details', () => {
+test('changing language updates a live transition and its error details', (context) => {
+  const previous = language
+  context.after(() => setLanguage(previous))
   const state = { playing: true, current: { tune: { wave: 'china' } }, tune: { wave: 'city' }, phase: 'queued' }
   setLanguage('ru')
   assert.equal(onAir(state, 'Ночной город', 'Фокус').caption, 'В очереди ACE')

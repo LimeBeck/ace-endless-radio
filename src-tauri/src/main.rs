@@ -1,27 +1,26 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 mod ace;
+mod diagnostics;
 mod export;
 mod llama;
 mod lyrics;
 mod meter;
+mod mpris;
 mod music;
 mod player;
+mod storage;
 
-use music::{Profile, Track, Tune, Vocals};
+use music::{Track, Tune, Vocals};
 use player::Shared;
 use serde::Deserialize;
 use serde_json::{json, Value};
-use std::{
-    fs,
-    path::{Path, PathBuf},
-    thread,
-    time::Duration,
-};
+use std::{fs, thread, time::Duration};
 use tauri::{Manager, State};
 
-#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
 pub enum Language {
+    #[default]
     En,
     Ru,
 }
@@ -30,6 +29,12 @@ pub enum Language {
 #[serde(tag = "type", rename_all = "camelCase")]
 enum Action {
     Toggle,
+    QueueDepth {
+        value: u8,
+    },
+    Sleep {
+        minutes: u16,
+    },
     Tune {
         tune: Tune,
         #[serde(default)]
@@ -66,6 +71,8 @@ enum Action {
 fn control(state: State<'_, Shared>, action: Action) -> Result<(), String> {
     let mut r = state.lock().unwrap();
     match action {
+        Action::QueueDepth { value } => r.set_queue_depth(value),
+        Action::Sleep { minutes } => return r.set_timer(minutes),
         Action::Toggle => r.toggle(),
         Action::Tune { tune, start } => r.select(tune, start)?,
         Action::Skip => r.skip(),
@@ -73,7 +80,10 @@ fn control(state: State<'_, Shared>, action: Action) -> Result<(), String> {
             let track = r.profile.find(&id).ok_or("@missingRecording")?.clone();
             r.replay_track(track)?;
         }
-        Action::Like { id } => r.profile.like(&id)?,
+        Action::Like { id } => {
+            r.profile.like(&id)?;
+            r.library_revision += 1;
+        }
         Action::Volume { value } => r.profile.volume = value.min(100),
         Action::Personal { value } => r.profile.personal = value,
         Action::Vocals { value } => r.set_vocals(value),
@@ -102,19 +112,43 @@ fn levels(state: State<'_, Shared>) -> meter::Levels {
     }
 }
 
+fn track_view(track: &Track, language: Language) -> Value {
+    json!({
+        "id":track.id, "title":track.display_title(language), "tune":track.tune,
+        "bpm":track.bpm, "personal":track.personal, "vocal":track.vocal
+    })
+}
+
+#[tauri::command]
+fn library(state: State<'_, Shared>, language: Language) -> Value {
+    let (revision, likes, history) = {
+        let r = state.lock().unwrap();
+        (
+            r.library_revision,
+            r.profile.likes.clone(),
+            r.profile.history.clone(),
+        )
+    };
+    let view = |track: &Track| track_view(track, language);
+    json!({
+        "revision":revision, "likes":likes.iter().map(view).collect::<Vec<_>>(),
+        "history":history.iter().map(view).collect::<Vec<_>>()
+    })
+}
+
 #[tauri::command]
 fn snapshot(state: State<'_, Shared>, language: Language) -> Value {
-    let r = state.lock().unwrap();
+    playback_view(&state, language)
+}
+
+fn playback_view(state: &Shared, language: Language) -> Value {
+    let mut r = state.lock().unwrap();
+    r.language = language;
     let p = &r.profile;
     let current = r.current.as_ref();
-    let next = r.next.as_ref();
-    // Display metadata is independent of the original session in the ACE library.
-    let view = |track: &Track| {
-        json!({
-            "id":track.id, "title":track.display_title(language), "tune":track.tune,
-            "bpm":track.bpm, "personal":track.personal, "vocal":track.vocal
-        })
-    };
+    let next = r.queue.front();
+    let view = |track: &Track| track_view(track, language);
+    let (minutes, remaining) = r.timer();
     let message = if r.storage_error {
         "@writeProfile"
     } else if !r.audio_error.is_empty() {
@@ -126,8 +160,9 @@ fn snapshot(state: State<'_, Shared>, language: Language) -> Value {
         "playing":r.playing(),"paused":r.paused(),"online":r.online,"phase":r.phase,"error":message,
         "volume":p.volume,"fade":p.fade,"personal":p.personal,"tune":p.tune,
         "animations": p.animations, "covers": p.covers, "vocals":p.vocals,
-        "likes":p.likes.iter().map(view).collect::<Vec<_>>(),
-        "history":p.history.iter().map(view).collect::<Vec<_>>(),
+        "revision":r.library_revision,"notice":r.storage_notice,
+        "queueDepth":p.queue_depth,"queueReady":r.queue.iter().take_while(|c| c.ready()).count(),
+        "sleepMinutes":minutes, "remaining":remaining, "speed":r.generation_speed,
         "current":current.map(|c|view(&c.track)),
         "position":current.map_or(0.,|c|c.position()),
         "duration":current.and_then(|c|c.duration()),
@@ -138,39 +173,13 @@ fn snapshot(state: State<'_, Shared>, language: Language) -> Value {
     })
 }
 
-fn save(state: &Shared, path: &Path) {
-    let profile = {
-        let mut r = state.lock().unwrap();
-        if !r.dirty {
-            return;
-        }
-        r.dirty = false;
-        r.profile.clone()
-    };
-    let tmp = path.with_extension("tmp");
-    let res =
-        fs::write(&tmp, serde_json::to_vec(&profile).unwrap()).and_then(|_| fs::rename(tmp, path));
-    let mut r = state.lock().unwrap();
-    r.storage_error = res.is_err();
-    r.dirty |= r.storage_error;
-}
-
-fn persist(state: Shared, path: PathBuf) {
-    loop {
-        let closing = state.lock().unwrap().closing;
-        save(&state, &path);
-        if closing {
-            break;
-        }
-        thread::sleep(Duration::from_millis(350));
-    }
-}
-
 fn main() {
     let app = tauri::Builder::default()
         .invoke_handler(tauri::generate_handler![
             control,
             snapshot,
+            library,
+            diagnostics::diagnose,
             levels,
             export::save_track,
             lyrics::local_models,
@@ -187,15 +196,9 @@ fn main() {
         return;
     }
     let path = dir.join("profile.json");
-    let mut profile: Profile = fs::read(&path)
-        .ok()
-        .and_then(|b| serde_json::from_slice(&b).ok())
-        .unwrap_or_default();
-    if !profile.tune.valid() {
-        profile.tune = Profile::default().tune;
-    }
     let state = Shared::default();
-    state.lock().unwrap().profile = profile;
+    storage::initialize(&state, &path);
+    mpris::start(app.handle().clone(), state.clone());
     app.manage(state.clone());
     let api = state.clone();
     let (done, stopped) = std::sync::mpsc::channel();
@@ -207,7 +210,9 @@ fn main() {
     thread::spawn(move || player::audio_thread(player));
     let store = state.clone();
     let profile_path = path.clone();
-    let mut writer = Some(thread::spawn(move || persist(store, profile_path)));
+    let mut writer = Some(thread::spawn(move || {
+        storage::persist(store, &profile_path)
+    }));
     app.run(move |_, event| {
         if let tauri::RunEvent::Exit = event {
             state.lock().unwrap().closing = true;
@@ -216,8 +221,21 @@ fn main() {
             if let Some(w) = writer.take() {
                 let _ = w.join();
             }
-            save(&state, &path);
+            storage::save(&state, &path);
             let _ = lock.unlock();
         }
     });
+}
+
+#[test]
+fn playback_poll_is_independent_of_the_size_of_favorites() {
+    let state = Shared::default();
+    let before = playback_view(&state, Language::Ru);
+    {
+        let mut r = state.lock().unwrap();
+        let track = r.profile.generate(&mut rand::rng());
+        r.profile.likes = vec![track; 5000];
+    }
+    assert_eq!(playback_view(&state, Language::Ru), before);
+    assert!(before.get("history").is_none() && before.get("likes").is_none());
 }

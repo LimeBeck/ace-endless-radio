@@ -38,6 +38,12 @@ bash scripts/install-linux.sh
 
 Чтобы собрать [AppImage](https://v2.tauri.app/distribute/appimage/), выполните `npm run appimage`. При первой сборке Tauri скачает инструменты упаковки. Готовый файл появится в `src-tauri/target/release/bundle/appimage/`.
 
+Если linuxdeploy не может удалить отладочные символы библиотек, попробуйте `NO_STRIP=true npm run appimage`. Для проверки окна, статуса MPRIS и громкости упакованного плеера установите Xvfb, xauth, xdotool, dbus-run-session и gdbus. Выполните команду из корня репозитория. Тест использует временный профиль, виртуальный экран и отдельный сеанс D-Bus.
+
+```sh
+xvfb-run -a -s "-screen 0 1440x960x24" dbus-run-session -- bash scripts/smoke-appimage.sh src-tauri/target/release/bundle/appimage/*.AppImage
+```
+
 ## Проверки
 
 ```sh
@@ -48,7 +54,7 @@ cargo clippy --locked --manifest-path src-tauri/Cargo.toml --all-targets -- -D w
 cargo test --locked --manifest-path src-tauri/Cargo.toml queued_then_running_before_first_event -- --ignored
 ```
 
-Последний тест запускает локальный HTTP-сервер и проверяет очередь при задержке файла событий. Для него не нужен GPU. Следующие дополнительные тесты проверяют музыкальные описания, тексты песен и перевод в обоих направлениях на установленной текстовой модели.
+Последний тест запускает локальный HTTP-сервер и проверяет очередь при задержке файла событий, восстановление после HTTP 503 и повторное чтение неполного блока звука. Для него не нужен GPU. Следующие дополнительные тесты проверяют музыкальные описания, тексты песен и перевод в обоих направлениях на установленной текстовой модели.
 
 ```sh
 cargo test --manifest-path src-tauri/Cargo.toml live_music -- --ignored --nocapture

@@ -30,6 +30,8 @@ impl Tone {
 #[derive(Deserialize)]
 struct Wave {
     id: String,
+    #[serde(rename = "nameEn")]
+    name_en: String,
     name: String,
     #[serde(flatten)]
     tone: Tone,
@@ -159,6 +161,20 @@ fn read_title<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<Strin
 }
 
 impl Track {
+    pub fn station_name(&self, language: Language) -> &str {
+        CATALOG
+            .waves
+            .iter()
+            .find(|w| w.id == self.tune.wave)
+            .map_or("ACE Radio", |w| {
+                if language == Language::En {
+                    &w.name_en
+                } else {
+                    &w.name
+                }
+            })
+    }
+
     pub fn display_title(&self, language: Language) -> &str {
         if language == Language::Ru || self.vocal.is_some() {
             return &self.title;
@@ -293,6 +309,7 @@ pub struct Profile {
     pub animations: Option<bool>,
     pub covers: Option<bool>,
     pub fade: u8,
+    pub queue_depth: u8,
     pub likes: Vec<Track>,
     pub history: Vec<Track>,
     pub owned: Vec<Owned>,
@@ -311,6 +328,7 @@ impl Default for Profile {
             animations: None,
             covers: None,
             fade: 5,
+            queue_depth: 1,
             likes: vec![],
             history: vec![],
             owned: vec![],
@@ -334,12 +352,15 @@ impl Profile {
         )
     }
 
-    pub fn music_context(&self, track: &Track) -> (String, bool) {
+    pub fn music_context<'a>(
+        &'a self,
+        track: &Track,
+        upcoming: impl Iterator<Item = &'a Track>,
+    ) -> (String, bool) {
         let mut context = self.music_preferences(track);
         let personal = !context.is_empty();
-        if let Some(last) = self
-            .history
-            .iter()
+        if let Some(last) = upcoming
+            .chain(&self.history)
             .filter(|t| {
                 t.tune.wave == track.tune.wave && t.vocal.is_some() == track.vocal.is_some()
             })
@@ -407,7 +428,16 @@ impl Profile {
         Ok(())
     }
 
+    #[cfg(test)]
     pub fn generate(&self, rng: &mut impl Rng) -> Track {
+        self.generate_next(rng, std::iter::empty())
+    }
+
+    pub fn generate_next<'a>(
+        &'a self,
+        rng: &mut impl Rng,
+        upcoming: impl Iterator<Item = &'a Track>,
+    ) -> Track {
         let wave = CATALOG
             .waves
             .iter()
@@ -454,11 +484,12 @@ impl Profile {
                 })
                 .unwrap_or(0)
         };
-        let titles: Vec<_> = wave
-            .titles
-            .iter()
-            .filter(|s| !self.history.iter().take(4).any(|t| &t.title == *s))
+        let recent: Vec<_> = upcoming
+            .chain(&self.history)
+            .take(4)
+            .map(|t| &t.title)
             .collect();
+        let titles: Vec<_> = wave.titles.iter().filter(|s| !recent.contains(s)).collect();
         Track {
             id: String::new(),
             tune: self.tune.clone(),
@@ -611,7 +642,10 @@ mod tests {
         let mut p = Profile::default();
         let mut rng = StdRng::seed_from_u64(44);
         let t = p.generate(&mut rng);
-        assert_eq!(p.music_context(&t), (String::new(), false));
+        assert_eq!(
+            p.music_context(&t, std::iter::empty()),
+            (String::new(), false)
+        );
         for (id, wave, mood) in [
             ("other", "sea", "bright"),
             ("same mood", "road", "dream"),
@@ -636,7 +670,7 @@ mod tests {
             seed: liked.seed,
             caption: liked.caption("Staccato chords over brushed drums"),
         });
-        let (context, personal) = p.music_context(&t);
+        let (context, personal) = p.music_context(&t, std::iter::empty());
         assert!(personal);
         assert!(context.find("sound-exact").unwrap() < context.find("sound-same wave").unwrap());
         assert!(
@@ -645,11 +679,14 @@ mod tests {
         assert!(context.contains("Staccato chords"));
         assert!(!context.contains("sound-other") && !context.contains("Never share"));
         p.personal = false;
-        assert_eq!(p.music_context(&t), (String::new(), false));
+        assert_eq!(
+            p.music_context(&t, std::iter::empty()),
+            (String::new(), false)
+        );
         p.personal = true;
         p.likes.clear();
         p.played(liked);
-        let (contrast, personal) = p.music_context(&t);
+        let (contrast, personal) = p.music_context(&t, std::iter::empty());
         assert!(!personal);
         assert!(contrast.contains("Staccato chords") && !contrast.contains("BPM"));
     }

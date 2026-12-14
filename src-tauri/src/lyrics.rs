@@ -704,7 +704,7 @@ mod tests {
             profile.vocals.mode = mode;
             profile.likes = vec![profile.generate(&mut rng)];
             let mut track = profile.generate(&mut rng);
-            let (context, _) = profile.music_context(&track);
+            let (context, _) = profile.music_context(&track, std::iter::empty());
             let caption = write_music(&track, &context, &selected, || false).unwrap();
             eprintln!("{wave} · {caption}");
             assert!(caption.contains(&format!("{} BPM", track.bpm)));

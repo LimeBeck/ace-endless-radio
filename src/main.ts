@@ -5,6 +5,10 @@ import {
   createElement,
   Check,
   ArrowUp,
+  Search,
+  RotateCcw,
+  Timer,
+  ListMusic,
   CircleCheck,
   Clock3,
   Unplug,
@@ -43,13 +47,19 @@ import { animateMusic } from './visualizer'
 import { enableCovers, registerCovers } from './covers'
 import { initFullscreen } from './fullscreen'
 import { initVocals, type Vocals } from './vocals'
-import { onAir, type Snapshot, type Track, type Tune } from './onAir'
+import { filterTracks, libraryCache } from './library'
+import { initDiagnostics } from './diagnostics'
+import { onAir, type Library, type Playback, type Snapshot, type Track, type Tune } from './onAir'
 
 const $ = <T extends HTMLElement = HTMLElement>(query: string) => document.querySelector<T>(query)!
 const input = (id: string) => $<HTMLInputElement>('#' + id)
 const icon = (node: IconNode) => createElement(node, { 'aria-hidden': 'true' }).outerHTML
 const icons = {
   ArrowUp,
+  Search,
+  RotateCcw,
+  Timer,
+  ListMusic,
   CircleCheck,
   Unplug,
   Copy,
@@ -89,6 +99,13 @@ let tab = 'radio'
 let lastVolume = 65
 let s: Snapshot = {
   tune: { wave: 'city', mood: 'dream' },
+  revision: -1,
+  notice: '',
+  sleepMinutes: 0,
+  queueDepth: 1,
+  queueReady: 0,
+  remaining: 0,
+  speed: null,
   playing: false,
   paused: false,
   online: false,
@@ -198,7 +215,8 @@ function slider(el: HTMLInputElement, value: number) {
   el.value = String(value)
   el.style.setProperty('--value', ((value - +el.min) / (+el.max - +el.min)) * 100 + '%')
 }
-const liked = (track: Track) => s.likes.some((t) => track.id === t.id)
+let favorites = new Set<string>()
+const liked = (track: Track) => favorites.has(track.id)
 
 const saving = new Set<string>()
 function saveButton(button: HTMLButtonElement, track: Track | null) {
@@ -248,25 +266,53 @@ function showError(message: string, context = '') {
   if (message) show(dockStatus, context ? context + ' · ' + message : message)
 }
 
+const search = input('search')
+const stationFilter = $<HTMLSelectElement>('#by-wave')
+const moodFilter = $<HTMLSelectElement>('#by-mood')
+const voiceFilter = $<HTMLSelectElement>('#by-voice')
+const reset = $<HTMLButtonElement>('#reset-filters')
+const more = $<HTMLButtonElement>('#more')
+let limit = 50
 let libraryKey = ''
+function filterChanged() {
+  limit = 50
+  libraryKey = ''
+  library()
+}
+search.oninput = stationFilter.onchange = moodFilter.onchange = voiceFilter.onchange = filterChanged
+reset.onclick = () => {
+  search.value = stationFilter.value = moodFilter.value = voiceFilter.value = ''
+  filterChanged()
+  search.focus()
+}
+more.onclick = () => {
+  limit += 50
+  library()
+}
 function library() {
   if (tab === 'radio') return
-  const items = tab === 'likes' ? s.likes : s.history
-  const key = JSON.stringify([language, tab, items, s.likes.map((t) => t.id), s.current?.id, s.playing])
+  const all = tab === 'likes' ? s.likes : s.history
+  const key = JSON.stringify([language, tab, s.revision, s.current?.id, s.playing, limit])
   if (libraryKey === key) return
   libraryKey = key
+  const filters = { query: search.value, wave: stationFilter.value, mood: moodFilter.value, voice: voiceFilter.value }
+  const items = filterTracks(all, filters, wave, mood)
+  $('#filters').hidden = !all.length
+  reset.disabled = !Object.values(filters).some(Boolean)
+  more.hidden = items.length <= limit
+  show($('#result-count'), all.length ? (reset.disabled ? String(all.length) : items.length + ' / ' + all.length) : '')
   const list = $('#list')
   show($('#library h2'), tab === 'likes' ? t('favorites') : t('historyHeading'))
   if (!items.length) {
     const favorites = tab === 'likes'
-    list.innerHTML = `<div class="empty">${icon(favorites ? Heart : Headphones)}
-      <b>${favorites ? t('emptyLikes') : t('emptyHistory')}</b>
-      <p>${favorites ? t('likesHint') : t('historyHint')}</p></div>`
+    list.innerHTML = `<div class="empty">${icon(all.length ? Search : favorites ? Heart : Headphones)}
+      <b>${all.length ? t('noResults') : favorites ? t('emptyLikes') : t('emptyHistory')}</b>
+      <p>${all.length ? t('adjustSearch') : favorites ? t('likesHint') : t('historyHint')}</p></div>`
     registerCovers()
     return
   }
   list.replaceChildren(
-    ...items.map((track) => {
+    ...items.slice(0, limit).map((track) => {
       const item = document.createElement('div')
       const active = track.id === s.current?.id
       item.className = active ? 'entry active' : 'entry'
@@ -290,7 +336,33 @@ function library() {
   registerCovers()
 }
 
+const queueOptions = document.querySelectorAll<HTMLInputElement>('input[name=queue]')
+for (const option of queueOptions) {
+  option.onchange = () => {
+    if (option.checked) void send({ type: 'queueDepth', value: +option.value })
+  }
+}
+const queueReady = $('#queue-ready')
+const sleep = $<HTMLSelectElement>('#sleep')
+const countdown = $('#countdown')
+const showSpeed = initDiagnostics(desktop, () => s)
 function render() {
+  for (const option of queueOptions) option.checked = +option.value === s.queueDepth
+  const count = s.queueReady + '/' + s.queueDepth
+  show($('#queue-total'), t('queueReady') + ' · ' + count)
+  queueReady.hidden = s.queueDepth === 1
+  queueReady.title = t('queueReady') + ' · ' + count
+  queueReady.setAttribute('aria-label', queueReady.title)
+  show($('#queue-ready span'), count)
+  sleep.value = String(s.sleepMinutes)
+  countdown.hidden = !s.sleepMinutes
+  const left = clock(s.remaining)
+  show($('#countdown span'), left)
+  countdown.setAttribute('aria-label', t('sleepLeft') + left)
+  show($('#sleep-hint'), s.sleepMinutes ? t('sleepLeft') + left : t('sleepHint'))
+  showSpeed()
+  $('#notice').hidden = !s.notice
+  show($('#notice'), feedback(s.notice))
   const current = s.current
   const { stationId, air, caption, target } = onAir(s, nameOf(wave(s.tune.wave)), nameOf(mood(s.tune.mood)))
   const station = wave(stationId)
@@ -300,7 +372,8 @@ function render() {
   online.title = s.online
     ? t('service')
     : s.playing || s.paused ? t('offline') : t('startService')
-  online.setAttribute('aria-label', s.online ? t('online') : t('offline'))
+  online.title += ' · ' + t('diagnostics')
+  online.setAttribute('aria-label', (s.online ? t('online') : t('offline')) + ' · ' + t('diagnostics'))
   show($('#status'), s.online ? t('connected') : t('disconnected'))
   const art = $<HTMLImageElement>('#art')
   if (art.dataset.art !== station.id) {
@@ -384,18 +457,24 @@ function render() {
 
 let busy = 0
 let refreshId = 0
+let polling = false
+const getLibrary = libraryCache((language) => invoke<Library>('library', { language }))
 async function refresh() {
   if (!desktop || busy) return false
   const id = ++refreshId
   try {
-    const snapshot = await invoke<Snapshot>('snapshot', { language })
-    if (!busy && id === refreshId) {
-      s = snapshot
+    const locale = language
+    const snapshot = await invoke<Playback>('snapshot', { language: locale })
+    if (busy || id !== refreshId) return false
+    const data = await getLibrary(locale, snapshot.revision)
+    if (!busy && id === refreshId && language === locale) {
+      if (s.likes !== data.likes) favorites = new Set(data.likes.map((t) => t.id))
+      s = { ...snapshot, ...data }
       render()
       return true
     }
   } catch (e) {
-    showError(feedback(e))
+    if (id === refreshId) showError(feedback(e))
   }
   return false
 }
@@ -407,7 +486,11 @@ async function send(action: Record<string, unknown>) {
     else if (action.type === 'vocals') s.vocals = action.value as Vocals
     else if (action.type === 'animations') s.animations = Boolean(action.value)
     else if (action.type === 'covers') s.covers = Boolean(action.value)
-    else toast(t('desktopPlay'))
+    else if (action.type === 'queueDepth') s.queueDepth = Number(action.value)
+    else if (action.type === 'sleep') {
+      s.sleepMinutes = Number(action.minutes)
+      s.remaining = s.sleepMinutes * 60
+    } else toast(t('desktopPlay'))
     render()
     return false
   }
@@ -470,6 +553,7 @@ for (const b of document.querySelectorAll<HTMLButtonElement>('button[data-wave]'
 for (const b of document.querySelectorAll<HTMLButtonElement>('nav button')) {
   b.onclick = () => {
     tab = b.dataset.tab!
+    limit = 50
     $('nav [aria-current]').removeAttribute('aria-current')
     b.setAttribute('aria-current', 'page')
     $('#radio').hidden = tab !== 'radio'
@@ -487,12 +571,18 @@ $('#settings').onclick = () => {
   dialog.showModal()
   vocals.open()
 }
+countdown.onclick = () => {
+  $('#settings').click()
+  sleep.focus()
+}
+sleep.onchange = () => send({ type: 'sleep', minutes: +sleep.value })
 $('#close').onclick = () => dialog.close()
 dialog.onclick = (e) => {
   if (e.target === dialog && !dialog.matches(':hover')) dialog.close()
 }
 window.onkeydown = (e) => {
   if (document.querySelector('dialog[open]') || e.repeat || e.altKey || e.metaKey || e.ctrlKey) return
+  if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) return
   if (e.code === 'Space' && !(e.target instanceof HTMLButtonElement && e.target.matches(':focus-visible'))) {
     e.preventDefault()
     send({ type: 'toggle' })
@@ -502,6 +592,16 @@ const languagePicker = $<HTMLSelectElement>('#language')
 function applyLanguage() {
   document.documentElement.lang = language
   languagePicker.value = language
+  search.placeholder = t('search')
+  const populate = (el: HTMLSelectElement, items: { name: string; nameEn?: string; id: string }[], label: string) => {
+    const selected = el.value
+    el.replaceChildren(new Option(label, ''), ...items.map((item) => new Option(nameOf(item), item.id)))
+    el.value = selected
+  }
+  populate(stationFilter, waves, t('anyWave'))
+  populate(moodFilter, moods, t('anyMood'))
+  sleep.replaceChildren(new Option(t('off'), '0'),
+    ...[1, 5, 15, 30, 45, 60, 90, 120].map((n) => new Option(n + t('minutes'), String(n))))
   for (const el of document.querySelectorAll<HTMLElement>('[data-text], [data-label], [data-title]')) {
     const { text, label, title } = el.dataset
     if (text) show(el, t(text as Message))
@@ -527,4 +627,12 @@ languagePicker.onchange = () => {
   applyLanguage()
 }
 applyLanguage()
-if (desktop) window.setInterval(refresh, 400)
+if (desktop) window.setInterval(async () => {
+  if (polling) return
+  polling = true
+  try {
+    await refresh()
+  } finally {
+    polling = false
+  }
+}, 400)

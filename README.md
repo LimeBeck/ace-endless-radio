@@ -24,6 +24,8 @@ Switch between English and Russian in **Settings → Interface language**. Click
 
 Playback starts with instrumental music. To add vocals, [set up a local text model](docs/models.md) with Ollama or llama.cpp.
 
+In 0.2.0, prepare up to three tracks ahead, search Favorites and History, use your media keys, or set a sleep timer in Settings. Click **ACE Music** at the top of the window to [check the connection, models and audio output](docs/player.md#diagnostics).
+
 ## How a track is generated
 
 ```mermaid

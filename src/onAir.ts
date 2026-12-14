@@ -10,7 +10,19 @@ export type Track = {
   personal: boolean
   vocal: { language: string | null } | null
 }
-export type Snapshot = {
+export type Library = {
+  revision: number
+  history: Track[]
+  likes: Track[]
+}
+export type Playback = {
+  revision: number
+  notice: string
+  remaining: number
+  sleepMinutes: number
+  queueDepth: number
+  queueReady: number
+  speed: number | null
   tune: Tune
   playing: boolean
   paused: boolean
@@ -23,8 +35,6 @@ export type Snapshot = {
   animations: boolean | null
   covers: boolean | null
   fade: number
-  history: Track[]
-  likes: Track[]
   current: Track | null
   pending: Track | null
   buffered: number
@@ -33,6 +43,8 @@ export type Snapshot = {
   changing: boolean
   ready: boolean
 }
+
+export type Snapshot = Playback & Library
 
 const phaseText: Record<string, Message> = {
   lyrics: 'phaseLyrics',

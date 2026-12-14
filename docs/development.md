@@ -32,6 +32,12 @@ Start **ACE Radio** from the applications menu or run `./src-tauri/target/releas
 
 For a portable [AppImage](https://v2.tauri.app/distribute/appimage/), run `npm run appimage`. Find the result in `src-tauri/target/release/bundle/appimage/`. The first build downloads packaging tools. Running the finished player requires neither Node.js nor Cargo.
 
+If linuxdeploy fails while stripping shared libraries, try `NO_STRIP=true npm run appimage`. To check the packaged window, MPRIS status and volume on a virtual display, install Xvfb, xauth, xdotool, dbus-run-session and gdbus, then run the following from the repository root. This uses a temporary profile and a private session bus.
+
+```sh
+xvfb-run -a -s "-screen 0 1440x960x24" dbus-run-session -- bash scripts/smoke-appimage.sh src-tauri/target/release/bundle/appimage/*.AppImage
+```
+
 ## Checks
 
 ```sh
@@ -42,7 +48,7 @@ cargo clippy --locked --manifest-path src-tauri/Cargo.toml --all-targets -- -D w
 cargo test --locked --manifest-path src-tauri/Cargo.toml queued_then_running_before_first_event -- --ignored
 ```
 
-The last test uses a local HTTP server to simulate a queued job and a missing first event file. It needs no GPU. The following optional tests use an installed text model for music descriptions, lyrics and translation in both directions.
+The last test uses a local HTTP server to simulate a queued job, a missing first event file, an HTTP 503 response and a truncated audio block. It needs no GPU. The following optional tests use an installed text model for music descriptions, lyrics and translation in both directions.
 
 ```sh
 cargo test --manifest-path src-tauri/Cargo.toml live_music -- --ignored --nocapture

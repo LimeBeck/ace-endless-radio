@@ -116,7 +116,7 @@ pub fn export_audio(id: &str, format: &str, report: impl Fn(&str)) -> Result<ure
     Ok(body)
 }
 
-fn port() -> u16 {
+pub fn port() -> u16 {
     dirs::config_dir()
         .and_then(|p| fs::read(p.join("acemusic/service.json")).ok())
         .and_then(|b| serde_json::from_slice::<Value>(&b).ok())
@@ -124,12 +124,15 @@ fn port() -> u16 {
         .unwrap_or(23765)
 }
 
-fn launch() -> Result<()> {
-    let bin = dirs::data_local_dir()
+pub fn executable() -> std::path::PathBuf {
+    dirs::data_local_dir()
         .map(|p| p.join("acemusic/desktop/bin/acemusic"))
         .filter(|p| p.is_file())
-        .unwrap_or_else(|| "acemusic".into());
-    let mut child = Command::new(bin)
+        .unwrap_or_else(|| "acemusic".into())
+}
+
+fn launch() -> Result<()> {
+    let mut child = Command::new(executable())
         .args(["service", "start", "--quiet"])
         .env_remove("ACEMUSIC_HOST")
         .stdin(Stdio::null())
@@ -290,43 +293,57 @@ impl Ace {
     }
 
     fn stream(&self, state: &Shared, id: &str, epoch: u64, replay: bool) -> Result<()> {
+        let result = self.read_stream(state, id, epoch, replay, DEADLINE);
+        let keep = {
+            let r = state.lock().unwrap();
+            r.saving.contains(id) || r.profile.likes.iter().any(|t| t.id == id)
+        };
+        if result.is_err() && !replay && !keep {
+            let _ = self.post(&format!("/sessions/{id}/stop"), json!({}));
+        }
+        result
+    }
+
+    fn read_stream(
+        &self,
+        state: &Shared,
+        id: &str,
+        epoch: u64,
+        replay: bool,
+        limit: Duration,
+    ) -> Result<()> {
         let path = format!("/sessions/{id}");
-        let mut started = Instant::now();
+        let submitted = Instant::now();
+        let mut running = None;
         let (mut seq, mut fetched, mut available) = (0, 0, 0);
-        'pages: loop {
-            let (stale, closing, keep_generating) = {
-                let r = state.lock().unwrap();
-                (
-                    r.epoch != epoch,
-                    r.closing,
-                    r.saving.contains(id) || r.profile.likes.iter().any(|t| t.id == id),
-                )
-            };
-            if closing || stale {
-                if !replay && !keep_generating {
-                    let _ = self.post(&format!("{path}/stop"), json!({}));
-                }
-                return Ok(());
+        let check = || {
+            let r = state.lock().unwrap();
+            if r.epoch != epoch || r.closing {
+                Err("@cancelled".to_owned())
+            } else if submitted.elapsed() >= limit {
+                Err("@generationTimeout".to_owned())
+            } else {
+                Ok(())
             }
+        };
+        loop {
+            check()?;
             // ACE 0.1.2 creates events.jsonl only when a queued job starts.
             // Poll the same session instead of treating a missing file as a failed job.
             if seq == 0 {
-                let session = self.get(&path)?;
+                let session = retry_read(check, || self.get(&path))?;
                 match session["status"].as_str() {
                     Some("queued" | "created") => {
                         state.lock().unwrap().phase = "queued";
                         thread::sleep(POLL);
-                        started = Instant::now();
                         continue;
                     }
                     Some("failed") => return Err("@generationError".into()),
                     _ => {}
                 }
             }
-            if started.elapsed() > DEADLINE {
-                return Err("@generationTimeout".into());
-            }
-            let page = match self.get(&format!("{path}/events?since={seq}")) {
+            let started = running.get_or_insert_with(Instant::now);
+            let page = match retry_read(check, || self.get(&format!("{path}/events?since={seq}"))) {
                 // The status can switch to running just before the file appears.
                 Err(e)
                     if seq == 0
@@ -376,16 +393,21 @@ impl Ace {
             }
             while fetched < available {
                 let end = available.min(fetched + 12 * RATE);
-                let samples = self.pcm(id, fetched, end, replay)?;
+                let samples = retry_read(check, || self.pcm(id, fetched, end, replay))?;
                 let mut r = state.lock().unwrap();
                 if r.closing || r.epoch != epoch {
-                    continue 'pages;
+                    return Err("@cancelled".into());
                 }
                 let Some(clip) = r.clip_mut(id) else {
                     return Ok(());
                 };
                 clip.pcm.extend_from_slice(&samples);
                 fetched = end;
+                if !replay {
+                    r.generation_speed = Some(
+                        fetched as f32 / RATE as f32 / started.elapsed().as_secs_f32().max(0.001),
+                    );
+                }
             }
             // The API can report "complete" on an intermediate page of a replay.
             if events.len() >= 256 {
@@ -409,7 +431,7 @@ impl Ace {
         }
         let song = match self.get(&format!("/sessions/{}", item.id)) {
             Ok(song) => song,
-            Err(e) if e.contains("404") => return Ok(true),
+            Err(e) if e.contains("HTTP 404") => return Ok(true),
             Err(e) => return Err(e),
         };
         if !matches!(
@@ -424,6 +446,11 @@ impl Ace {
         }
         Ok(true)
     }
+}
+
+pub fn readiness() -> Result<String> {
+    let info = Ace::new().info()?;
+    Ok(info["readiness"].as_str().unwrap_or("unknown").to_owned())
 }
 
 fn disposable(item: &Owned, song: &Value, lib: &Value) -> bool {
@@ -483,7 +510,10 @@ fn produce(ace: &Ace, state: &Shared, mut track: Track, replay: bool, epoch: u64
             r.phase = "arranging";
         }
         // Keep station and favourite descriptions out of the songwriter's context.
-        let (context, personal) = state.lock().unwrap().profile.music_context(&track);
+        let (context, personal) = {
+            let r = state.lock().unwrap();
+            r.profile.music_context(&track, r.upcoming())
+        };
         let result = crate::lyrics::write_music(&track, &context, &settings.model, cancelled);
         let caption = {
             let mut r = state.lock().unwrap();
@@ -513,25 +543,34 @@ fn produce(ace: &Ace, state: &Shared, mut track: Track, replay: bool, epoch: u64
     let id = track.id.clone();
     {
         let mut r = state.lock().unwrap();
-        if r.epoch == epoch {
-            r.next = Some(Clip::new(track));
+        if r.can_prepare(epoch) {
+            let mut clip = Clip::new(track);
+            clip.requested = replay;
+            r.queue.push_back(clip);
         }
     }
     let result = ace.stream(state, &id, epoch, replay);
     let mut r = state.lock().unwrap();
-    if let Some(c) = r.clip_mut(&id) {
-        c.done = true;
-        if c.pcm.is_empty() {
-            r.next = None;
-        }
-    }
+    r.finish_stream(&id, result.is_ok());
     if r.epoch == epoch {
         r.replay = None;
     }
     result
 }
 
-fn clean(ace: &Ace, state: &Shared) {
+// Only retry idempotent reads. Preserve the exact event sequence and PCM offset.
+fn retry_read<T>(check: impl Fn() -> Result<()>, read: impl Fn() -> Result<T>) -> Result<T> {
+    for attempt in 0..=3 {
+        check()?;
+        match read() {
+            Err(e) if attempt < 3 && !e.contains("HTTP 4") => thread::sleep(POLL),
+            result => return result,
+        }
+    }
+    unreachable!()
+}
+
+fn clean(state: &Shared, retire: impl Fn(&Owned) -> Result<bool>) {
     let pending = {
         let r = state.lock().unwrap();
         r.profile
@@ -543,9 +582,23 @@ fn clean(ace: &Ace, state: &Shared) {
             .collect::<Vec<_>>()
     };
     for item in pending {
-        if ace.retire(&item).unwrap_or(false) {
-            let mut r = state.lock().unwrap();
-            r.profile.owned.retain(|s| s.id != item.id);
+        {
+            let r = state.lock().unwrap();
+            if r.closing || !r.wants_track() {
+                break;
+            }
+            if r.keep(&item.id) {
+                continue;
+            }
+        }
+        let retired = retire(&item).unwrap_or(false);
+        let mut r = state.lock().unwrap();
+        if let Some(i) = r.profile.owned.iter().position(|s| s.id == item.id) {
+            let item = r.profile.owned.remove(i);
+            if !retired {
+                // A paused or temporarily unreachable session must not starve later ones.
+                r.profile.owned.push(item);
+            }
             r.dirty = true;
         }
     }
@@ -556,6 +609,7 @@ pub fn run(state: Shared) {
     let mut check = Instant::now();
     let mut retry = Instant::now();
     let mut last_epoch = 0;
+    let mut blocked = None;
     loop {
         let (want, epoch) = {
             let r = state.lock().unwrap();
@@ -566,6 +620,7 @@ pub fn run(state: Shared) {
         };
         if epoch != last_epoch {
             last_epoch = epoch;
+            blocked = None;
             retry = Instant::now();
         }
         if (!want && Instant::now() < check) || (want && Instant::now() < retry) {
@@ -578,7 +633,7 @@ pub fn run(state: Shared) {
         let info = ace.info();
         let ready = info.as_ref().is_ok_and(|i| i["readiness"] == "ready");
         state.lock().unwrap().online = ready;
-        if !want {
+        if !want || !state.lock().unwrap().can_prepare(epoch) {
             continue;
         }
         match info {
@@ -616,12 +671,18 @@ pub fn run(state: Shared) {
                 // behind an already accepted radio session.
                 let mut r = state.lock().unwrap();
                 if r.replay.is_none() && has_active_job(&i, &r.profile.owned) {
-                    r.phase = "queued";
+                    if blocked.get_or_insert_with(Instant::now).elapsed() >= DEADLINE {
+                        r.stop();
+                        r.error = "@generationTimeout".into();
+                    } else {
+                        r.phase = "queued";
+                    }
                     continue;
                 }
             }
         }
-        clean(&ace, &state);
+        blocked = None;
+        clean(&state, |item| ace.retire(item));
         let (track, replay) = {
             let mut r = state.lock().unwrap();
             if !r.can_prepare(epoch) {
@@ -631,7 +692,10 @@ pub fn run(state: Shared) {
             r.phase = "request";
             match &r.replay {
                 Some(t) => (t.clone(), true),
-                None => (r.profile.generate(&mut rand::rng()), false),
+                None => (
+                    r.profile.generate_next(&mut rand::rng(), r.upcoming()),
+                    false,
+                ),
             }
         };
         let result = produce(&ace, &state, track, replay, epoch);
@@ -668,6 +732,43 @@ fn has_active_job(info: &Value, owned: &[Owned]) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn cleanup_moves_past_four_deferred_sessions() {
+        let state = Shared::default();
+        {
+            let mut r = state.lock().unwrap();
+            r.toggle();
+            r.profile.owned = (1..=5)
+                .map(|seed| Owned {
+                    id: seed.to_string(),
+                    workspace: String::new(),
+                    title: String::new(),
+                    seed,
+                    caption: String::new(),
+                })
+                .collect();
+        }
+        for _ in 0..2 {
+            clean(&state, |item| {
+                if item.seed == 1 {
+                    Err("offline".into())
+                } else {
+                    Ok(item.seed == 5)
+                }
+            });
+        }
+        let r = state.lock().unwrap();
+        assert_eq!(r.profile.owned.len(), 4);
+        assert!(r.profile.owned.iter().all(|s| s.seed != 5));
+    }
+
+    #[test]
+    fn even_the_initial_queue_has_a_deadline() {
+        let state = Shared::default();
+        let result = Ace::new().read_stream(&state, "test", 0, false, Duration::ZERO);
+        assert_eq!(result.unwrap_err(), "@generationTimeout");
+    }
+
     #[test]
     fn export_requires_the_complete_original_session() {
         let song = |status| json!({"id": "selected", "status": status});
@@ -742,9 +843,25 @@ mod tests {
                 (
                     events,
                     200,
-                    r#"{"status":"complete","events":[{"event":"audio","seq":1,"end":1}]}"#,
+                    r#"{"status":"running","events":[{"event":"audio","seq":1,"end":1}]}"#,
                 ),
                 (pcm, 200, "\0\0\0\0\0\0\0\0"),
+                ("/api/sessions/test/events?since=1", 503, "{}"),
+                (
+                    "/api/sessions/test/events?since=1",
+                    200,
+                    r#"{"status":"complete","events":[{"event":"audio","seq":2,"end":2}]}"#,
+                ),
+                (
+                    "/api/sessions/test/pcm?start=1&end=2&mix=preview",
+                    200,
+                    "\0",
+                ),
+                (
+                    "/api/sessions/test/pcm?start=1&end=2&mix=preview",
+                    200,
+                    "\0\0\0\0\0\0\0\0",
+                ),
             ];
             for (path, code, body) in responses {
                 let (mut stream, _) = listener.accept().unwrap();
@@ -769,10 +886,10 @@ mod tests {
         let state = Shared::default();
         let mut track = state.lock().unwrap().profile.generate(&mut rand::rng());
         track.id = "test".into();
-        state.lock().unwrap().next = Some(Clip::new(track));
+        state.lock().unwrap().queue.push_back(Clip::new(track));
         ace.stream(&state, "test", 0, false).unwrap();
         server.join().unwrap();
-        assert_eq!(state.lock().unwrap().next.as_ref().unwrap().pcm.len(), 2);
+        assert_eq!(state.lock().unwrap().queue.front().unwrap().pcm.len(), 4);
     }
 
     #[test]
@@ -822,7 +939,7 @@ mod tests {
         produce(&ace, &state, t, false, 0).unwrap();
         let item = {
             let mut r = state.lock().unwrap();
-            let c = r.next.take().unwrap();
+            let c = r.queue.pop_front().unwrap();
             eprintln!("ACE supplied {:.2}s", c.buffered());
             assert!(c.ready() && c.done && c.pcm.iter().any(|v| v.abs() > 0.001));
             c.track
@@ -831,8 +948,8 @@ mod tests {
         let session = ace.get(&path).unwrap();
         assert_eq!(session["song"]["title"], item.title);
         produce(&ace, &state, item, true, 0).unwrap();
-        state.lock().unwrap().next.take();
-        clean(&ace, &state);
+        state.lock().unwrap().queue.pop_front();
+        clean(&state, |item| ace.retire(item));
         assert!(state.lock().unwrap().profile.owned.is_empty());
         assert!(ace.get(&path).is_err());
         if mode == VocalMode::Always {

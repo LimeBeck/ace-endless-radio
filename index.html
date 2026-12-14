@@ -18,9 +18,10 @@
           <button data-tab="history"><i data-icon="History"></i><span data-text="history"></span></button>
         </nav>
         <div class="service">
-          <span id="connection" role="img" aria-label="ACE Music">
+          <button id="countdown" hidden data-title="sleep"><i data-icon="Timer"></i><span></span></button>
+          <button id="connection" data-label="diagnostics" data-title="diagnostics">
             <i data-icon="CircleCheck"></i><i data-icon="Unplug"></i><span>ACE Music</span>
-          </span>
+          </button>
           <button id="settings" class="plain" data-label="settings" data-title="settings">
             <i data-icon="Settings"></i>
           </button>
@@ -87,11 +88,15 @@
           </div>
           <div role="status" aria-atomic="true">
             <div id="target"></div>
-            <div id="up-next"></div>
+            <div id="next-line">
+              <div id="up-next"></div>
+              <span id="queue-ready" hidden><i data-icon="ListMusic"></i><span></span></span>
+            </div>
           </div>
         </div>
       </section>
       <div id="error" role="alert" hidden></div>
+      <p id="notice" role="status" hidden></p>
       <div id="radio">
         <div id="dock" inert>
           <div class="wrap">
@@ -112,14 +117,41 @@
         </section>
       </div>
       <section id="library" hidden>
-        <h2></h2>
+        <div class="row"><h2></h2><output id="result-count"></output></div>
+        <div id="filters" role="search">
+          <label class="search"><i data-icon="Search"></i><input id="search" type="search" data-label="search" autocomplete="off" /></label>
+          <select id="by-wave" data-label="stations"></select>
+          <select id="by-mood" data-label="mood"></select>
+          <select id="by-voice" data-label="vocals">
+            <option value="" data-text="anyVoice"></option>
+            <option value="vocal" data-text="withVoice"></option>
+            <option value="instrumental" data-text="withoutVoice"></option>
+          </select>
+          <button id="reset-filters" class="plain" data-label="resetFilters" data-title="resetFilters"><i data-icon="RotateCcw"></i></button>
+        </div>
         <div id="list"></div>
+        <button id="more" hidden class="text-action" data-text="more"></button>
       </section>
     </main>
     <dialog id="options" aria-labelledby="dialog-title">
       <div class="row">
         <h2 id="dialog-title" data-text="settings"></h2>
         <button class="plain" id="close" data-label="close"><i data-icon="X"></i></button>
+      </div>
+      <div class="setting">
+        <label for="sleep" data-text="sleep"></label>
+        <select id="sleep"></select>
+        <p id="sleep-hint"></p>
+      </div>
+      <div class="setting">
+        <strong id="queue-label" data-text="queueDepth"></strong>
+        <span id="queue-total"></span>
+        <div class="modes" id="queue-options" role="radiogroup" aria-labelledby="queue-label" aria-describedby="queue-hint">
+          <label><input type="radio" name="queue" value="1" checked /><span>1</span></label>
+          <label><input type="radio" name="queue" value="2" /><span>2</span></label>
+          <label><input type="radio" name="queue" value="3" /><span>3</span></label>
+        </div>
+        <p id="queue-hint" data-text="queueHint"></p>
       </div>
       <div class="setting">
         <label for="language" data-text="language"></label>
@@ -168,6 +200,18 @@
       <div class="setting">
         <strong>ACE Music</strong><span id="status"></span>
         <p data-text="storage"></p>
+        <button id="check-service" class="text-action" data-text="diagnostics"></button>
+      </div>
+    </dialog>
+    <dialog id="diagnostics" aria-labelledby="diagnostics-title">
+      <div class="row">
+        <h2 id="diagnostics-title" data-text="diagnostics"></h2>
+        <button class="plain" id="close-checks" data-label="close"><i data-icon="X"></i></button>
+      </div>
+      <div id="checks" role="status"></div>
+      <div class="row">
+        <span id="speed"></span>
+        <button id="recheck" class="text-action"><i data-icon="RefreshCw"></i><span data-text="recheck"></span></button>
       </div>
     </dialog>
     <dialog id="song" aria-labelledby="song-title">

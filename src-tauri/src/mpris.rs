@@ -10,7 +10,7 @@ use tauri::Manager;
 const PATH: &str = "/org/mpris/MediaPlayer2";
 const ROOT: &str = "org.mpris.MediaPlayer2";
 const PLAYER: &str = "org.mpris.MediaPlayer2.Player";
-const NAME: &str = "org.mpris.MediaPlayer2.AceRadio";
+const NAME: &str = "org.mpris.MediaPlayer2.EndlessRadio";
 const XML: &str = include_str!("mpris.xml");
 
 fn metadata(r: &Radio) -> Variant {
@@ -42,8 +42,8 @@ fn property(r: &Radio, key: &str) -> Variant {
         "HasTrackList" | "CanSeek" => false.to_variant(),
         "CanGoNext" => r.current.is_some().to_variant(),
         "CanGoPrevious" => (r.profile.history.len() > 1).to_variant(),
-        "Identity" => "ACE Radio".to_variant(),
-        "DesktopEntry" => "endless-ace-radio".to_variant(),
+        "Identity" => "Endless Radio".to_variant(),
+        "DesktopEntry" => "endless-radio".to_variant(),
         "SupportedUriSchemes" | "SupportedMimeTypes" => Vec::<String>::new().to_variant(),
         "Rate" | "MinimumRate" | "MaximumRate" => 1.0f64.to_variant(),
         "Volume" => (r.profile.volume as f64 / 100.).to_variant(),

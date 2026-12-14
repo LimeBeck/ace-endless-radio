@@ -13,6 +13,18 @@ test('the settings link and the desktop launcher use the same GitHub repository'
   assert.equal(link, repository)
 })
 
+test('the player, compact controls, credits and download pages credit the music engine', () => {
+  const html = read('index.html')
+  for (const [start, end] of [['<header>', '</header>'], ['id="dock"', '</div>'], ['id="about"', '</dialog>']]) {
+    const section = html.split(start)[1]?.split(end)[0]
+    assert.match(section, /<a [^>]*href="https:\/\/acemusic\.ai"[^>]*>\s*ACE Music\s*</)
+  }
+  for (const file of ['README.md', 'README.ru.md', '.github/workflows/ci.yml']) {
+    assert.ok(read(file).includes('[ACE Music](https://acemusic.ai)'), file)
+    assert.ok(read(file).includes('ACE-Music-V1-Flash/blob/main/LICENSE'), file)
+  }
+})
+
 test('a saved language takes priority, and unsupported locales fall back to English', () => {
   assert.equal(preferredLanguage('en', 'ru-RU'), 'en')
   assert.equal(preferredLanguage('ru', 'en-US'), 'ru')

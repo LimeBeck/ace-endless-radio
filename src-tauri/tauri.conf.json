@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "ACE Radio",
-  "version": "0.2.0",
+  "productName": "Endless Radio",
+  "version": "0.2.1",
   "identifier": "local.endless.ace-radio",
   "build": {
     "beforeDevCommand": "npm run dev",
@@ -11,7 +11,7 @@
   },
   "app": {
     "windows": [{
-      "title": "ACE Radio",
+      "title": "Endless Radio",
       "width": 1220,
       "height": 840,
       "minWidth": 720,
@@ -27,6 +27,13 @@
     "active": true,
     "targets": ["appimage"],
     "category": "Music",
+    "licenseFile": "../LICENSE",
+    "resources": {
+      "../LICENSE": "LICENSE",
+      "../node_modules/@tauri-apps/api/LICENSE-MIT": "licenses/Tauri-API.txt",
+      "../node_modules/@fontsource-variable/onest/LICENSE": "licenses/Onest.txt",
+      "../node_modules/lucide/LICENSE": "licenses/Lucide.txt"
+    },
     "shortDescription": "Continuous local radio powered by ACE Music V1 Flash",
     "icon": ["icons/icon.png"]
   }

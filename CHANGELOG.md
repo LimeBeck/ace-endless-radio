@@ -2,6 +2,12 @@
 
 [Player guide](docs/player.md) · [Update the AppImage](docs/player.md#update-the-appimage) · [Русский](CHANGELOG.ru.md)
 
+## [0.2.1](https://github.com/LimeBeck/ace-endless-radio/releases/tag/v0.2.1) — 2026-12-14
+
+- The player is now **Endless Radio** and has a new icon. [Updating the AppImage](docs/player.md#update-the-appimage) keeps your profile, settings and history. The new filename is `Endless-Radio-x86_64.AppImage`.
+- The [ACE Music](https://acemusic.ai) link opens the model developer’s website. Click the connection icon beside it for diagnostics.
+- The player code is available under the [Apache License 2.0](LICENSE). You can find both the player license and the model license in Settings.
+
 ## [0.2.0](https://github.com/LimeBeck/ace-endless-radio/releases/tag/v0.2.0) — 2026-12-14
 
 ### Playback and library

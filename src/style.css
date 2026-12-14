@@ -78,6 +78,10 @@ img {
   margin-inline: auto;
 }
 header {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: #101012;
   border-bottom: 1px solid #242427;
 }
 .top,
@@ -109,7 +113,8 @@ nav,
   letter-spacing: -1.15px;
 }
 .wordmark img {
-  width: 35px;
+  object-fit: contain;
+  width: 37px;
   height: 37px;
 }
 nav {
@@ -146,18 +151,32 @@ nav button[aria-current]::after {
   border-radius: 3px;
 }
 .service {
-  gap: 22px;
+  gap: 10px;
 }
-#connection {
-  gap: 7px;
-  color: #bcbcc4;
+.music-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 34px;
+  color: #d2d2db;
   font-size: 14px;
-  font-weight: 460;
+  font-weight: 500;
+  text-decoration: none;
   white-space: nowrap;
 }
+.music-link svg {
+  width: 15px;
+  height: 15px;
+}
+.music-link:hover,
+.credits a:hover {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
 #connection svg {
-  height: 17px;
-  width: 17px;
+  height: 20px;
+  width: 20px;
 }
 #connection.online svg {
   color: var(--accent);
@@ -542,8 +561,11 @@ input[type='range']::-webkit-slider-thumb {
   font-size: 14px;
 }
 /* This bar only appears above the catalogue once the play button scrolls away. */
-html:has(#radio:not([hidden]) #dock:not([inert])) {
-  scroll-padding-top: 76px;
+html {
+  scroll-padding-top: 84px;
+}
+body:not(.immersive):has(#radio:not([hidden]) #dock:not([inert])) header {
+  visibility: hidden;
 }
 #dock {
   --fold: 280ms cubic-bezier(0.3, 0.6, 0.3, 1);
@@ -994,7 +1016,7 @@ input[role='switch']:checked:before {
     font-size: 22px;
   }
   .service {
-    gap: 12px;
+    gap: 5px;
   }
 }
 @media (max-width: 940px) {
@@ -1019,15 +1041,12 @@ input[role='switch']:checked:before {
     font-size: 14px;
     gap: 6px;
   }
-  #connection {
-    font-size: 13px;
-  }
   .wordmark {
     font-size: 20px;
     gap: 7px;
   }
   .wordmark img {
-    width: 30px;
+    width: 34px;
   }
   .track {
     width: 190px;
@@ -1188,7 +1207,6 @@ input[role='switch']:checked:before {
   .label {
     max-width: calc(100% - 42px);
   }
-  #connection span,
   #back-to-player > span:nth-child(2) {
     display: none;
   }
@@ -1231,8 +1249,29 @@ input[role='switch']:checked:before {
 body:not(.immersive) #hide-interface,
 body:not(.immersive) #fullscreen svg:last-of-type,
 .immersive #fullscreen svg:first-of-type,
-.immersive :is(header, #radio, #library) {
+.immersive :is(.wordmark, nav, .service button, #radio, #library) {
   display: none;
+}
+.immersive header {
+  position: fixed;
+  top: 3.5vh;
+  right: calc(3vw + 112px);
+  background: none;
+  border: 0;
+}
+.immersive .top {
+  width: auto;
+  height: 46px;
+  padding: 0;
+}
+.immersive .music-link {
+  color: white;
+  background: #101012cf;
+  border-radius: 22px;
+  padding-inline: 13px;
+}
+.immersive.quiet header {
+  right: 3vw;
 }
 .immersive {
   overflow: hidden;
@@ -1277,7 +1316,7 @@ body:not(.immersive) #fullscreen svg:last-of-type,
   position: fixed;
   top: 3vh;
   left: 4vw;
-  max-width: 78vw;
+  max-width: calc(90vw - 245px);
 }
 .immersive :is(.hero-content, #fullscreen, #hide-interface, .track, .shade) {
   transition: opacity 0.25s ease, visibility 0.25s;
@@ -1730,7 +1769,16 @@ body:not(.immersive) #fullscreen svg:last-of-type,
   gap: 6px;
   text-decoration: none;
 }
-#github-url {
+.credits {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+}
+.credits a {
+  color: var(--accent);
+  text-underline-offset: 3px;
+}
+#link-url {
   display: block;
   overflow-wrap: anywhere;
   -webkit-user-select: all;
@@ -1800,8 +1848,28 @@ body:not(.immersive) #fullscreen svg:last-of-type,
   .search {
     grid-column: 1/-1;
   }
-  .service:has(#countdown:not([hidden])) #connection span {
+}
+@media (min-width: 681px) and (max-width: 880px) {
+  nav button svg {
     display: none;
+  }
+  nav {
+    gap: 14px;
+  }
+}
+@media (min-width: 681px) and (max-width: 754px) {
+  .top:has(#countdown:not([hidden])) .wordmark {
+    font-size: 0;
+    gap: 0;
+  }
+}
+@media (max-width: 460px) {
+  .wordmark {
+    font-size: 0;
+    gap: 0;
+  }
+  .service {
+    gap: 2px;
   }
 }
 @media (max-width: 540px) {

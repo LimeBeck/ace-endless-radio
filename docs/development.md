@@ -1,6 +1,6 @@
-# Building and releasing ACE Radio
+# Building and releasing Endless Radio
 
-[ACE Radio](../README.md) · [Русский](development.ru.md) · [Artwork and generation prompts](artwork.md)
+[Endless Radio](../README.md) · [Русский](development.ru.md) · [Artwork and generation prompts](artwork.md)
 
 The desktop app uses Tauri 2. The TypeScript frontend handles the player, cover animations and controls. Rust manages the queue, talks to local models and mixes audio.
 
@@ -28,7 +28,7 @@ npm run desktop
 bash scripts/install-linux.sh
 ```
 
-Start **ACE Radio** from the applications menu or run `./src-tauri/target/release/endless-ace-radio` directly. The script installs the executable and icon in `~/.local/share/endless-ace-radio/` and the launcher in `~/.local/share/applications/endless-ace-radio.desktop`. It honors `XDG_DATA_HOME`. Rebuild, repeat the installation and restart the player to update. The profile and models live separately.
+Start **Endless Radio** from the applications menu or run `./src-tauri/target/release/endless-radio` directly. The script installs the executable and icon in `~/.local/share/endless-radio/` and the launcher in `~/.local/share/applications/endless-radio.desktop`. It honors `XDG_DATA_HOME`. Rebuild, repeat the installation and restart the player to update. The profile and models live separately.
 
 For a portable [AppImage](https://v2.tauri.app/distribute/appimage/), run `npm run appimage`. Find the result in `src-tauri/target/release/bundle/appimage/`. The first build downloads packaging tools. Running the finished player requires neither Node.js nor Cargo.
 
@@ -92,8 +92,8 @@ Keep interface strings and native message IDs in [src/i18n.ts](../src/i18n.ts). 
 
    ```sh
    tag="v$(node -p "require('./package.json').version")"
-   git tag -a "$tag" -m "ACE Radio $tag"
+   git tag -a "$tag" -m "Endless Radio $tag"
    git push origin "$tag"
    ```
 
-Only a matching `vMAJOR.MINOR.PATCH` tag triggers publication after all checks pass. The release job verifies the checksum before publishing both files. To verify a download, place both files in one directory and run `sha256sum --check ACE-Radio-x86_64.AppImage.sha256`.
+Only a matching `vMAJOR.MINOR.PATCH` tag triggers publication after all checks pass. The release job verifies the checksum before publishing both files. To verify a download, place both files in one directory and run `sha256sum --check Endless-Radio-x86_64.AppImage.sha256`.

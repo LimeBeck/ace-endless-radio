@@ -166,7 +166,7 @@ impl Track {
             .waves
             .iter()
             .find(|w| w.id == self.tune.wave)
-            .map_or("ACE Radio", |w| {
+            .map_or("Endless Radio", |w| {
                 if language == Language::En {
                     &w.name_en
                 } else {

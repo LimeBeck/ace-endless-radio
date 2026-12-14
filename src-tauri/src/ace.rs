@@ -10,7 +10,9 @@ use std::{
 };
 
 type Result<T> = std::result::Result<T, String>;
-const WORKSPACE: &str = "ACE Radio";
+const WORKSPACE: &str = "Endless Radio";
+// Existing recordings keep their original workspace IDs across the rename.
+const LEGACY_WORKSPACE: &str = "ACE Radio";
 const POLL: Duration = Duration::from_millis(500);
 const DEADLINE: Duration = Duration::from_secs(900);
 
@@ -462,8 +464,10 @@ fn disposable(item: &Owned, song: &Value, lib: &Value) -> bool {
         && song["options"]["seed"] == item.seed
         && song["options"]["caption"] == item.caption
         && lib["workspaces"].as_array().is_some_and(|ws| {
-            ws.iter()
-                .any(|w| w["name"] == WORKSPACE && w["id"] == item.workspace)
+            ws.iter().any(|w| {
+                w["id"] == item.workspace
+                    && (w["name"] == WORKSPACE || w["name"] == LEGACY_WORKSPACE)
+            })
         })
         && lib["playlists"].as_array().is_some_and(|lists| {
             lists.iter().all(|p| {
@@ -903,6 +907,10 @@ mod tests {
         };
         let mut song = json!({"id":"abc","options":{"caption":"jazz","seed":7},"song":{"rating":0,"workspace":"radio","title":"Club"}});
         let mut lib = json!({"workspaces":[{"name":WORKSPACE,"id":"radio"}],"playlists":[]});
+        assert!(disposable(&own, &song, &lib));
+        lib["workspaces"][0]["name"] = json!("Other");
+        assert!(!disposable(&own, &song, &lib));
+        lib["workspaces"][0]["name"] = json!(LEGACY_WORKSPACE);
         assert!(disposable(&own, &song, &lib));
         song["song"]["title"] = json!("Renamed");
         assert!(!disposable(&own, &song, &lib));

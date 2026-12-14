@@ -1,4 +1,4 @@
-# Сборка и выпуск ACE Radio
+# Сборка и выпуск Endless Radio
 
 [Главная](../README.ru.md) · [English](development.md) · [Обложки волн и запросы для их генерации](artwork.md)
 
@@ -28,13 +28,13 @@ npm run desktop
 bash scripts/install-linux.sh
 ```
 
-Откройте **ACE Radio** в меню приложений или запустите собранный файл из корня проекта.
+Откройте **Endless Radio** в меню приложений или запустите собранный файл из корня проекта.
 
 ```sh
-./src-tauri/target/release/endless-ace-radio
+./src-tauri/target/release/endless-radio
 ```
 
-После сборки команда `bash scripts/install-linux.sh` копирует бинарный файл и иконку в `~/.local/share/endless-ace-radio` и создаёт ярлык `~/.local/share/applications/endless-ace-radio.desktop`. Если задана переменная `XDG_DATA_HOME`, скрипт использует её. Повторите команду после сборки новой версии, чтобы обновить установленную копию. Профиль и модели хранятся отдельно. После обновления перезапустите плеер.
+После сборки команда `bash scripts/install-linux.sh` копирует бинарный файл и иконку в `~/.local/share/endless-radio` и создаёт ярлык `~/.local/share/applications/endless-radio.desktop`. Если задана переменная `XDG_DATA_HOME`, скрипт использует её. Повторите команду после сборки новой версии, чтобы обновить установленную копию. Профиль и модели хранятся отдельно. После обновления перезапустите плеер.
 
 Чтобы собрать [AppImage](https://v2.tauri.app/distribute/appimage/), выполните `npm run appimage`. При первой сборке Tauri скачает инструменты упаковки. Готовый файл появится в `src-tauri/target/release/bundle/appimage/`.
 
@@ -100,8 +100,8 @@ cargo test --manifest-path src-tauri/Cargo.toml live_vocal_ace -- --ignored --no
 
    ```sh
    tag="v$(node -p "require('./package.json').version")"
-   git tag -a "$tag" -m "ACE Radio $tag"
+   git tag -a "$tag" -m "Endless Radio $tag"
    git push origin "$tag"
    ```
 
-Релиз публикуется только после успешных проверок тега формата `vMAJOR.MINOR.PATCH`, совпадающего с версией проекта. Для проверки скачанного AppImage положите оба файла релиза в одну папку и выполните `sha256sum --check ACE-Radio-x86_64.AppImage.sha256`.
+Релиз публикуется только после успешных проверок тега формата `vMAJOR.MINOR.PATCH`, совпадающего с версией проекта. Для проверки скачанного AppImage положите оба файла релиза в одну папку и выполните `sha256sum --check Endless-Radio-x86_64.AppImage.sha256`.

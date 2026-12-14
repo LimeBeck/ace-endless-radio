@@ -2,6 +2,12 @@
 
 [Руководство по плееру](docs/player.ru.md) · [Обновление AppImage](docs/player.ru.md#как-обновить-appimage) · [English](CHANGELOG.md)
 
+## [0.2.1](https://github.com/LimeBeck/ace-endless-radio/releases/tag/v0.2.1) — 14 декабря 2026
+
+- Плеер получил название **Endless Radio** и новый значок. [Обновление AppImage](docs/player.ru.md#как-обновить-appimage) сохраняет профиль, настройки и историю. Имя нового файла — `Endless-Radio-x86_64.AppImage`.
+- Ссылка [ACE Music](https://acemusic.ai) открывает сайт разработчиков модели. Для диагностики нажмите значок подключения рядом со ссылкой.
+- Код плеера доступен по [Apache License 2.0](LICENSE). В настройках есть отдельные ссылки на лицензии плеера и модели.
+
 ## [0.2.0](https://github.com/LimeBeck/ace-endless-radio/releases/tag/v0.2.0) — 14 декабря 2026
 
 ### Эфир и библиотека

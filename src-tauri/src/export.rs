@@ -14,7 +14,7 @@ fn suggested_name(title: &str) -> String {
     let name = name.trim_matches([' ', '.']);
     let end = name.floor_char_boundary(220);
     let stem = if name.is_empty() {
-        "ACE Radio"
+        "Endless Radio"
     } else {
         &name[..end]
     };
@@ -207,7 +207,7 @@ mod tests {
     #[test]
     fn suggested_name_is_a_single_safe_unicode_file_name() {
         assert_eq!(suggested_name(".../冬の雨: \n Зима?"), "冬の雨 Зима.mp3");
-        assert_eq!(suggested_name("..\\/\0"), "ACE Radio.mp3");
+        assert_eq!(suggested_name("..\\/\0"), "Endless Radio.mp3");
         let name = suggested_name(&"Я🎼".repeat(100));
         assert!(name.len() <= 224);
         assert_eq!(format_of(Path::new(&name)), Some("mp3"));

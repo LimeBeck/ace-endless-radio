@@ -173,13 +173,23 @@ fn playback_view(state: &Shared, language: Language) -> Value {
     })
 }
 
-#[tauri::command]
-fn open_github() -> Result<(), ()> {
-    gtk::gio::AppInfo::launch_default_for_uri(
-        env!("CARGO_PKG_REPOSITORY"),
-        None::<&gtk::gio::AppLaunchContext>,
+fn allowed_link(url: &str) -> bool {
+    matches!(
+        url,
+        env!("CARGO_PKG_REPOSITORY")
+            | "https://acemusic.ai"
+            | "https://www.apache.org/licenses/LICENSE-2.0"
+            | "https://huggingface.co/ACE-Music/ACE-Music-V1-Flash/blob/main/LICENSE"
     )
-    .map_err(|_| ())
+}
+
+#[tauri::command]
+fn open_link(url: &str) -> Result<(), ()> {
+    if !allowed_link(url) {
+        return Err(());
+    }
+    gtk::gio::AppInfo::launch_default_for_uri(url, None::<&gtk::gio::AppLaunchContext>)
+        .map_err(|_| ())
 }
 
 fn main() {
@@ -188,7 +198,7 @@ fn main() {
             control,
             snapshot,
             library,
-            open_github,
+            open_link,
             diagnostics::diagnose,
             levels,
             export::save_track,
@@ -197,12 +207,12 @@ fn main() {
             ace::song_lyrics
         ])
         .build(tauri::generate_context!())
-        .expect("Не удалось запустить ACE Radio");
+        .expect("Не удалось запустить Endless Radio");
     let dir = app.path().app_data_dir().unwrap();
     fs::create_dir_all(&dir).expect("Не удалось создать каталог профиля");
     let lock = fs::File::create(dir.join("radio.lock")).unwrap();
     if lock.try_lock().is_err() {
-        eprintln!("ACE Radio уже запущено");
+        eprintln!("Endless Radio уже запущено");
         return;
     }
     let path = dir.join("profile.json");
@@ -235,6 +245,21 @@ fn main() {
             let _ = lock.unlock();
         }
     });
+}
+
+#[test]
+fn only_known_public_links_can_open_in_the_browser() {
+    let html = include_str!("../../index.html");
+    for link in html.split("href=\"https://").skip(1) {
+        assert!(allowed_link(&format!(
+            "https://{}",
+            link.split('"').next().unwrap()
+        )));
+    }
+    assert!(allowed_link("https://acemusic.ai"));
+    assert!(allowed_link(env!("CARGO_PKG_REPOSITORY")));
+    assert!(!allowed_link("https://acemusic.ai.example.com"));
+    assert!(!allowed_link("file:///tmp/test"));
 }
 
 #[test]

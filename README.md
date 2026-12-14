@@ -1,4 +1,4 @@
-# ACE Radio
+# <img src="public/mark.svg" width="34" height="34" alt=""> Endless Radio
 
 [![Latest release](https://img.shields.io/github/v/release/LimeBeck/ace-endless-radio)](https://github.com/LimeBeck/ace-endless-radio/releases/latest)
 [![Linux CI](https://github.com/LimeBeck/ace-endless-radio/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/LimeBeck/ace-endless-radio/actions/workflows/ci.yml)
@@ -6,17 +6,17 @@
 
 [Русский](README.ru.md) · [Download for Linux](https://github.com/LimeBeck/ace-endless-radio/releases/latest) · [Build from source](docs/development.md)
 
-Pick a station and a mood. ACE Radio uses [ACE Music V1 Flash](https://github.com/ACE-Music/ACE-Music-V1-Flash) on your Linux computer to generate new music as you listen. It prepares the next track in the background and crossfades into it.
+Pick a station and a mood. Endless Radio is an independent Linux player that uses [ACE Music](https://acemusic.ai) V1 Flash to generate music on your computer as you listen. It prepares the next track in the background and crossfades into it.
 
-https://github.com/user-attachments/assets/64ebb5c9-f3aa-4c60-ad79-593a6ccc1814
+https://github.com/user-attachments/assets/212edf43-274b-4fde-b76d-47a00b297425
 
-*“Cranes over the Yangtze” was generated on the Ancient China station in the Dreamy mood.* [Listen to the full track](docs/cranes-over-the-yangtze.mp3?raw=1) · [Download the demo](docs/ace-radio.en.mp4?raw=1)
+*“Cobalt Brushstrokes” on the Tokyo in the 80s station with the Dreamy mood.* [Listen to the full track](docs/cobalt-brushstrokes.mp3?raw=1) · [Download the demo](docs/endless-radio.en.mp4?raw=1)
 
-## What’s new in 0.2.0
+## Player features
 
 - [Prepare up to three tracks ahead](docs/player.md#tracks-ahead). Choose **Settings → Tracks ahead → 3** and wait for **3/3** to skip three times without waiting for generation.
 - [Search Favorites and History](docs/player.md#find-a-recording) by title, station or tempo. Use [media keys or a sleep timer](docs/player.md#sleep-timer-and-media-keys) to control playback.
-- Click **ACE Music** to [check the models, audio output and generation speed](docs/player.md#diagnostics).
+- Click the connection icon next to **ACE Music** to [check the models, audio output and generation speed](docs/player.md#diagnostics).
 
 [All changes](CHANGELOG.md) · [Update the AppImage](docs/player.md#update-the-appimage)
 
@@ -27,11 +27,11 @@ The player runs on **Linux x86-64** with a graphical desktop and an audio output
 ## Start listening
 
 1. [Install ACE Music V1 Flash](https://github.com/ACE-Music/ACE-Music-V1-Flash#readme) and let it download its models. These are separate from the player.
-2. Download [ACE-Radio-x86_64.AppImage](https://github.com/LimeBeck/ace-endless-radio/releases/latest/download/ACE-Radio-x86_64.AppImage) and run these commands in the download folder.
+2. Download [Endless-Radio-x86_64.AppImage](https://github.com/LimeBeck/ace-endless-radio/releases/latest/download/Endless-Radio-x86_64.AppImage) and run these commands in the download folder.
 
    ```sh
-   chmod +x ACE-Radio-x86_64.AppImage
-   ./ACE-Radio-x86_64.AppImage
+   chmod +x Endless-Radio-x86_64.AppImage
+   ./Endless-Radio-x86_64.AppImage
    ```
 
 3. Pick one of six moods and click one of 28 stations. The first track can take a little longer while the models load.
@@ -61,3 +61,9 @@ For songs, the model writes lyrics first and describes the music in a separate r
 - [Player guide](docs/player.md) — stations, shortcuts, animated covers, exports and storage
 - [Local models](docs/models.md) — vocals, lyrics, translation and personalization
 - [Development](docs/development.md) — building, testing, adding stations and publishing releases
+
+## Licenses
+
+Endless Radio is developed independently of the [ACE Music](https://acemusic.ai) team. Its source code is licensed under the [Apache License 2.0](LICENSE).
+
+ACE Music V1 Flash is installed separately. Its weights and documentation are covered by the [ACE Music v1 Flash Community License](https://huggingface.co/ACE-Music/ACE-Music-V1-Flash/blob/main/LICENSE).

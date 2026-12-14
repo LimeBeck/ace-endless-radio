@@ -566,20 +566,24 @@ for (const b of document.querySelectorAll<HTMLButtonElement>('nav button')) {
 }
 const dialog = $<HTMLDialogElement>('#options')
 $('#app-version').textContent = version
-const github = $<HTMLAnchorElement>('#github')
 if (desktop) {
-  github.onclick = async (event) => {
-    event.preventDefault()
-    const error = $('#github-error')
-    error.hidden = true
-    try {
-      await invoke('open_github')
-    } catch {
-      $('#github-url').textContent = github.href
-      error.hidden = false
-      error.scrollIntoView({ block: 'nearest' })
+  const error = $('#link-error')
+  for (const link of document.querySelectorAll<HTMLAnchorElement>('a[target="_blank"]')) {
+    link.onclick = async (event) => {
+      event.preventDefault()
+      error.hidden = true
+      const url = link.getAttribute('href')!
+      try {
+        await invoke('open_link', { url })
+      } catch {
+        $('#link-url').textContent = url
+        error.hidden = false
+        if (!dialog.open) dialog.showModal()
+        error.scrollIntoView({ block: 'nearest' })
+      }
     }
   }
+  dialog.addEventListener('close', () => { error.hidden = true })
 }
 const vocals = initVocals(desktop, (value) => send({ type: 'vocals', value }))
 $('#lyrics').onclick = () => {

@@ -1,8 +1,8 @@
 # Local models, lyrics and personalization
 
-[ACE Radio](../README.md) · [Русский](models.ru.md) · [Player guide](player.md)
+[Endless Radio](../README.md) · [Русский](models.ru.md) · [Player guide](player.md)
 
-ACE Music V1 Flash is enough for instrumental radio. An optional local text model writes music prompts, song lyrics and translations. ACE Radio does not download models for you.
+ACE Music V1 Flash is enough for instrumental radio. An optional local text model writes music prompts, song lyrics and translations. Endless Radio does not download models for you.
 
 ## Connect a text model
 

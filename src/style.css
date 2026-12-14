@@ -12,6 +12,7 @@
   --on-art: #0a0915d9;
   --error: #ffb7b7;
   --gap: clamp(14px, 1.5vw, 22px);
+  --player-inset: clamp(28px, 4vw, 64px);
   user-select: none;
   -webkit-user-select: none;
   -webkit-font-smoothing: antialiased;
@@ -282,7 +283,7 @@ main {
   align-items: flex-start;
   justify-content: center;
   height: 100%;
-  padding-inline: clamp(28px, 4vw, 64px);
+  padding-inline: var(--player-inset);
 }
 .label {
   gap: 9px;
@@ -513,21 +514,37 @@ input[type='range']::-webkit-slider-thumb {
   font-size: 14px;
 }
 /* This bar only appears above the catalogue once the play button scrolls away. */
-html:has(#dock:not([hidden])) {
+html:has(#radio:not([hidden]) #dock:not([inert])) {
   scroll-padding-top: 76px;
 }
 #dock {
+  --fold: 280ms cubic-bezier(0.3, 0.6, 0.3, 1);
   position: fixed;
   inset: 0 0 auto;
   z-index: 2;
-  background: #101012fa;
+  overflow: clip;
+  background: #101012;
   border-bottom: 1px solid var(--edge);
+  transition: transform var(--fold), visibility var(--fold);
+}
+#dock[inert] {
+  visibility: hidden;
+  transform: translateY(-100%);
+  transition-duration: 180ms;
+}
+/* Start in line with the outgoing player, then settle into the compact bar. */
+#dock[inert] .wrap {
+  transform: translateX(var(--player-inset));
+}
+#dock[inert] #dock-play {
+  scale: 1.4;
 }
 #dock .wrap {
   display: flex;
   align-items: center;
   min-height: 64px;
   gap: 14px;
+  transition: transform var(--fold);
 }
 #dock-play {
   flex: none;
@@ -536,6 +553,7 @@ html:has(#dock:not([hidden])) {
   background: var(--accent);
   color: #141716;
   border-radius: 50%;
+  transition: scale var(--fold), background 0.18s, transform 0.15s;
 }
 #dock-play svg {
   fill: currentColor;
@@ -1066,6 +1084,9 @@ input[role='switch']:checked:before {
   }
 }
 @media (max-width: 680px) {
+  :root {
+    --player-inset: 18px;
+  }
   .entry {
     padding-right: 0;
     gap: 4px;
@@ -1096,7 +1117,6 @@ input[role='switch']:checked:before {
   .hero-content {
     min-height: inherit;
     padding-block: 24px;
-    padding-inline: 18px;
   }
   .hero {
     height: auto;
@@ -1409,8 +1429,8 @@ body:not(.immersive) #fullscreen svg:last-of-type,
   h1 {
     font-size: 26px;
   }
-  .hero-content {
-    padding-inline: 10px;
+  :root {
+    --player-inset: 10px;
   }
   .label {
     overflow-wrap: anywhere;

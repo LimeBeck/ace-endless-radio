@@ -238,7 +238,7 @@ async function saveTrack(track: Track) {
 const dock = $('#dock')
 const dockStatus = $('#dock-status')
 new IntersectionObserver(([entry]) => {
-  dock.hidden = entry.isIntersecting || entry.boundingClientRect.bottom > 0
+  dock.inert = entry.isIntersecting || entry.boundingClientRect.bottom > 0
 }).observe($('#play'))
 
 function showError(message: string, context = '') {
@@ -441,7 +441,7 @@ async function like(track: Track) {
 $('#dock-play').onclick = $('#play').onclick = () => send({ type: 'toggle' })
 $('#back-to-player').onclick = () => {
   $('#play').focus({ preventScroll: true })
-  $('.hero').scrollIntoView({ block: 'start' })
+  window.scrollTo({ top: 0, behavior: motion.matches ? 'instant' : 'smooth' })
 }
 $('#skip').onclick = () => {
   if (!s.ready) toast(t('skipWhenReady'))

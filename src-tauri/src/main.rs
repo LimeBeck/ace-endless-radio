@@ -173,12 +173,22 @@ fn playback_view(state: &Shared, language: Language) -> Value {
     })
 }
 
+#[tauri::command]
+fn open_github() -> Result<(), ()> {
+    gtk::gio::AppInfo::launch_default_for_uri(
+        env!("CARGO_PKG_REPOSITORY"),
+        None::<&gtk::gio::AppLaunchContext>,
+    )
+    .map_err(|_| ())
+}
+
 fn main() {
     let app = tauri::Builder::default()
         .invoke_handler(tauri::generate_handler![
             control,
             snapshot,
             library,
+            open_github,
             diagnostics::diagnose,
             levels,
             export::save_track,

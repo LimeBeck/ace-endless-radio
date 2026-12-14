@@ -6,6 +6,13 @@ import { onAir } from '../src/onAir.ts'
 
 const read = (path) => readFileSync(new URL('../' + path, import.meta.url), 'utf8')
 
+test('the settings link and the desktop launcher use the same GitHub repository', () => {
+  const repository = read('src-tauri/Cargo.toml').match(/^repository = "([^"]+)"/m)?.[1]
+  const link = read('index.html').match(/<a id="github"[^>]*href="([^"]+)"/)?.[1]
+  assert.match(repository, /^https:\/\/github\.com\/[\w.-]+\/[\w.-]+$/)
+  assert.equal(link, repository)
+})
+
 test('a saved language takes priority, and unsupported locales fall back to English', () => {
   assert.equal(preferredLanguage('en', 'ru-RU'), 'en')
   assert.equal(preferredLanguage('ru', 'en-US'), 'ru')

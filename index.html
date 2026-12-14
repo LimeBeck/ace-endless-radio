@@ -202,6 +202,16 @@
         <p data-text="storage"></p>
         <button id="check-service" class="text-action" data-text="diagnostics"></button>
       </div>
+      <div class="setting" id="about">
+        <strong>ACE Radio <span id="app-version"></span></strong>
+        <a id="github" class="text-action" href="https://github.com/LimeBeck/ace-endless-radio"
+           target="_blank" rel="noopener noreferrer" data-title="openGitHub" data-label="openGitHub">
+          GitHub <i data-icon="ExternalLink"></i>
+        </a>
+        <p id="github-error" role="status" hidden>
+          <span data-text="browserError"></span> <span id="github-url"></span>
+        </p>
+      </div>
     </dialog>
     <dialog id="diagnostics" aria-labelledby="diagnostics-title">
       <div class="row">

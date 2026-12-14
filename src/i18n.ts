@@ -54,6 +54,8 @@ const messages = {
   history: { ru: 'История', en: 'History' },
   sections: { ru: 'Разделы', en: 'Sections' },
   settings: { ru: 'Настройки', en: 'Settings' },
+  openGitHub: { ru: 'Открыть репозиторий ACE Radio на GitHub', en: 'Open the ACE Radio repository on GitHub' },
+  browserError: { ru: 'Не удалось открыть браузер. Скопируйте ссылку', en: 'Could not open the browser. Copy this link' },
   player: { ru: 'Плеер', en: 'Player' },
   hide: { ru: 'Скрыть интерфейс', en: 'Hide controls' },
   hideHint: { ru: 'Скрыть интерфейс (H). Вернуть — щелчком по обложке или клавишей H', en: 'Hide controls (H). Click the cover or press H to show them again.' },

@@ -54,6 +54,7 @@ button:disabled {
   cursor: default;
 }
 button:focus-visible,
+a:focus-visible,
 input:focus-visible,
 #track-title:focus-visible {
   outline: 2px solid var(--accent);
@@ -1718,6 +1719,22 @@ body:not(.immersive) #fullscreen svg:last-of-type,
 }
 #check-service {
   justify-self: start;
+}
+#app-version {
+  color: var(--muted);
+  font-weight: 450;
+}
+#github {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  text-decoration: none;
+}
+#github-url {
+  display: block;
+  overflow-wrap: anywhere;
+  -webkit-user-select: all;
+  user-select: all;
 }
 #more {
   display: flex;

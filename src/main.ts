@@ -14,6 +14,7 @@ import {
   Unplug,
   Copy,
   Download,
+  ExternalLink,
   LoaderCircle,
   Languages,
   AudioLines,
@@ -41,6 +42,7 @@ import {
   Minimize,
   type IconNode,
 } from 'lucide'
+import { version } from '../package.json'
 import { feedback, language, preferredLanguage, setLanguage, t, type Message } from './i18n'
 import { waves, moods } from './catalog.json'
 import { animateMusic } from './visualizer'
@@ -63,6 +65,7 @@ const icons = {
   CircleCheck,
   Unplug,
   Copy,
+  ExternalLink,
   Languages,
   RefreshCw,
   EyeOff,
@@ -562,6 +565,22 @@ for (const b of document.querySelectorAll<HTMLButtonElement>('nav button')) {
   }
 }
 const dialog = $<HTMLDialogElement>('#options')
+$('#app-version').textContent = version
+const github = $<HTMLAnchorElement>('#github')
+if (desktop) {
+  github.onclick = async (event) => {
+    event.preventDefault()
+    const error = $('#github-error')
+    error.hidden = true
+    try {
+      await invoke('open_github')
+    } catch {
+      $('#github-url').textContent = github.href
+      error.hidden = false
+      error.scrollIntoView({ block: 'nearest' })
+    }
+  }
+}
 const vocals = initVocals(desktop, (value) => send({ type: 'vocals', value }))
 $('#lyrics').onclick = () => {
   if (s.current?.vocal) void vocals.showLyrics(s.current)
